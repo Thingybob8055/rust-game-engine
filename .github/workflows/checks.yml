@@ -40,11 +40,11 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
 
-      - name: Install Bevy's build libraries
+      - name: Install Bevy's build libraries and a C++ compiler
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev
+            g++ libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev
 
       - uses: ./scripts/setup-rust
 
@@ -64,11 +64,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Bevy's libraries, software Vulkan and a virtual screen
+      - name: Install a C++ compiler, Bevy's libraries, software Vulkan and a virtual screen
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev \
+            g++ libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev \
             libxcursor1 libxi6 libxkbcommon-x11-0 libxrandr2 \
             mesa-vulkan-drivers vulkan-tools \
             imagemagick xdotool xvfb
