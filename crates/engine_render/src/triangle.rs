@@ -121,7 +121,7 @@ impl SpecializedRenderPipeline for TrianglePipeline {
 }
 
 #[derive(Component)]
-struct TrianglePipelineId(CachedRenderPipelineId);
+pub(crate) struct TrianglePipelineId(CachedRenderPipelineId);
 
 fn queue_triangle_pipelines(
     mut commands: Commands,
@@ -137,7 +137,7 @@ fn queue_triangle_pipelines(
 }
 
 #[derive(Resource)]
-struct TriangleBindGroup(BindGroup);
+pub(crate) struct TriangleBindGroup(BindGroup);
 
 fn prepare_triangle_bind_group(
     mut commands: Commands,
@@ -170,7 +170,7 @@ type TriangleView = (
 
 // `With<Triangle>` matters: when the component is removed, extraction removes only `Triangle` from
 // the render world, and the other components here outlive it.
-fn triangle_pass(
+pub(crate) fn triangle_pass(
     view: ViewQuery<TriangleView, With<Triangle>>,
     bind_group: Option<Res<TriangleBindGroup>>,
     pipeline_cache: Res<PipelineCache>,
