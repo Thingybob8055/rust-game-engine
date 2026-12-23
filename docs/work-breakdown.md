@@ -64,14 +64,14 @@ The user can test on Windows now. Each row goes to the user after the named pack
 ## M0. Triangle everywhere
 
 ### M0-R1 Renderer plugin and first triangle
-- **Owner:** renderer. **Status:** active.
+- **Owner:** renderer. **Status:** landed.
 - **Owns:** `crates/engine_render`, `apps/gallery/src`.
 - **Depends on:** nothing.
 - **Deliverable:** `engine_render` as a Bevy plugin with its own pass in the camera's schedule, drawing a triangle that follows mouse or touch.
 - **Accept:**
-  - [ ] VM: on Linux and in Chrome, two screenshots with the pointer in different places show the triangle at each place.
-  - [ ] VM: `cargo tree` for the gallery shows no `bevy_pbr`, for Linux and for wasm32.
-  - [ ] VM: the gallery library has no `cfg(target_*)`.
+  - [x] VM: on Linux and in Chrome, two screenshots with the pointer in different places show the triangle at each place.
+  - [x] VM: `cargo tree` for the gallery shows no `bevy_pbr`, for Linux and for wasm32.
+  - [x] VM: the gallery library has no `cfg(target_*)`.
 - Proof: a video shows a triangle drawn by our own renderer plugin in a Bevy app following the pointer in a Linux desktop window, and a video shows the same triangle following the pointer in a WebGPU browser
 
 ### M0-P1 CI for desktop and web
@@ -172,6 +172,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - **Owner:** content.
 - **Owns:** `tools/process_assets`, `assets`, `crates/engine_platform/src/assets`.
 - **Depends on:** nothing to start; M1-P1 and M2-R1 to finish.
+- **Two pull requests:** the tool and the reference scene first. Choosing the set at start-up follows, with the proof below.
 - **Deliverable:** a tool that runs Bevy's asset processor twice, for BC and for ASTC. The right folder is chosen at start-up from what the GPU supports. A reference scene whose license allows redistribution, recorded next to it.
 - **Accept:**
   - [ ] VM: processing twice gives identical files. Changing one texture reprocesses only that texture.
@@ -354,6 +355,8 @@ Bevy facts were read in its source at tag v0.20.1.
 | D15 | Tools that need extra Bevy features enable them in their own `Cargo.toml`. CI checks for `bevy_pbr` and `webgl2` per app, not only for the whole workspace. | Cargo merges features of packages built together, which can hide or cause a leak. |
 | D16 | The sample game is a third game, after M7, separate from the M4 and M5 games. | The user asked for it after the engine is built; the other two are exit criteria of their milestones. |
 | D17 | The project is dual licensed, MIT or Apache-2.0. Every crate sets `license.workspace = true`. | It matches Bevy and most Rust crates. |
+| D18 | Normal maps are read by format: X and Y from red and green in BC5, from green and alpha in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
+| D19 | ASTC stays at 4x4 blocks until M2-T measures the download. M2-T also measures 6x6. | On the reference scene, 4x4 saves GPU memory but only 4% of the download. 6x6 cut the ASTC files by about 46%; its quality has not been judged. |
 
 ## Open checks
 
