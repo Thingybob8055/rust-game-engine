@@ -35,7 +35,6 @@ windows-sys = { workspace = true, features = [
 
 [target.'cfg(target_os = "linux")'.dependencies]
 ab_glyph.workspace = true
-bevy = { workspace = true, features = ["default_font"] }
 softbuffer.workspace = true
 winit.workspace = true
 

@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont, point};
 use bevy::log::error;
-use bevy::text::DEFAULT_FONT_DATA;
 use softbuffer::{Context, Surface};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -13,6 +12,10 @@ use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, OwnedDisplayHandle};
 use winit::keyboard::{Key, NamedKey};
 use winit::window::{Window, WindowId};
+
+/// A copy of Bevy's default font. Turning on Bevy's `default_font` feature instead would hide missing
+/// fonts in a game on Linux only.
+const FONT: &[u8] = include_bytes!("FiraMono-subset.ttf");
 
 const ADVICE: &str = "This app needs a GPU and a driver that support Vulkan 1.1 or newer.\n\n\
     Installing your distribution's Vulkan driver often fixes this. On Ubuntu and Debian, the \
@@ -38,7 +41,7 @@ fn run(title: &str, details: &str) -> Result<(), Box<dyn std::error::Error>> {
     let mut message = MessageWindow {
         title: title.to_owned(),
         text: format!("{ADVICE}\n\n{details}\n\n{CLOSE}"),
-        font: FontRef::try_from_slice(DEFAULT_FONT_DATA)?,
+        font: FontRef::try_from_slice(FONT)?,
         context: Context::new(event_loop.owned_display_handle())?,
         surface: None,
         result: Ok(()),
