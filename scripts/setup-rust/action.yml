@@ -1,0 +1,18 @@
+name: Set up Rust
+description: Installs the toolchain from rust-toolchain.toml and restores the cargo cache. Check out the repository first.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned toolchain
+      shell: bash
+      run: |
+        rustup toolchain install --no-self-update
+        cargo --version --verbose
+
+    - name: Restore the cargo cache
+      uses: Swatinem/rust-cache@2201cc584a476d1b508be977bbe4b7d1c7a52e9c # v2.9.3
+      with:
+        # Pull requests read the cache from main. If each one saved its own copy of Bevy, they would
+        # push main's copy out of the repository's 10 GB limit.
+        save-if: ${{ github.ref == 'refs/heads/main' }}
