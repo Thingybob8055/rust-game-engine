@@ -2637,6 +2637,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "engine_render"
+version = "0.0.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
 name = "enum-primitive-derive"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2902,6 +2909,7 @@ name = "gallery"
 version = "0.0.0"
 dependencies = [
  "bevy",
+ "engine_render",
 ]
 
 [[package]]
