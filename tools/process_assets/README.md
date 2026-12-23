@@ -16,9 +16,19 @@ It needs a C++ compiler, and on Linux also Bevy's [system packages](https://gith
 
 - **Only changed files are processed again.** Bevy compares a hash of each file and its `.meta` file. Delete the output folder after updating Bevy or this tool, because the hash does not cover them.
 - **The same input gives the same bytes** on the same machine. The ASTC encoder is built without its option for identical results across CPU types, so another CPU may give different bytes.
+- **It deletes files in its own output.** Bevy removes everything in `bc/` and `astc/` that does not come from the source folder, so don't keep your own files there.
+- **A stopped run can be continued.** Run the tool again with the same folders.
 - **Broken input stops the tool** with a non-zero exit code and a message that names the file. The output is then incomplete, so don't ship it.
 
 ## What it writes
+
+`bc/` and `astc/` are what you ship. The files next to them are for the tool: `made_by_process_assets.txt` records that it made this output, and `bc.log` and `astc.log` let Bevy continue a stopped run.
+
+Before it writes anything, the tool stops if:
+
+- a set folder and the source folder overlap, also through links or `..`
+- there is no `made_by_process_assets.txt`, but `bc/` or `astc/` has files in it, or `bc.log` or `astc.log` exists; delete them if they come from an older version of the tool
+- a set folder or log is a link, or a set folder contains one
 
 Each output folder has the same file names as `assets/`. A processed `.png` or `.jpg` keeps its name but holds KTX2 data, with all mipmaps and Zstandard compression. The `.meta` file next to it tells Bevy so, and must be shipped with it.
 
@@ -51,4 +61,7 @@ The tool also stops for:
 - an image stored inside a glTF file, because Bevy would not compress it
 - a file type for which the tool has no Bevy loader, because Bevy would mark the output as not loadable
 
-Files that are already `.ktx2` are copied without a check.
+Two things are not checked:
+
+- a normal map that no glTF core material uses, such as one that only an extension or a game uses
+- files that are already `.ktx2`, which are copied

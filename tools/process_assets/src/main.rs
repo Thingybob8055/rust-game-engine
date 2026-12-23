@@ -2,6 +2,7 @@
 //! and once for GPUs with ASTC textures. See `README.md`.
 
 mod check;
+mod output;
 mod process;
 
 use std::{
@@ -53,8 +54,8 @@ fn run() -> Result<()> {
     let arguments: Vec<&OsStr> = arguments.iter().map(AsRef::as_ref).collect();
     match arguments[..] {
         [] => process_all_sets(Path::new(DEFAULT_SOURCE), Path::new(DEFAULT_OUTPUT)),
-        [mode, source, output] if mode == ONE_SET => {
-            process::process_folder(Path::new(source), Path::new(output))
+        [mode, set, source, output] if mode == ONE_SET => {
+            process_one_set(set, Path::new(source), Path::new(output))
         }
         [source, output] => process_all_sets(Path::new(source), Path::new(output)),
         _ => bail!(
@@ -65,23 +66,20 @@ fn run() -> Result<()> {
 }
 
 fn process_all_sets(source: &Path, output: &Path) -> Result<()> {
-    let source = source
-        .canonicalize()
-        .with_context(|| format!("cannot open the source folder {}", source.display()))?;
-    ensure!(source.is_dir(), "{} is not a folder", source.display());
-    let output = std::path::absolute(output)?;
+    let source = output::resolve(source)?;
     ensure!(
-        !output.starts_with(&source),
-        "the output folder {} is inside the source folder",
-        output.display()
+        source.is_dir(),
+        "the source folder {} is not an existing folder",
+        source.display()
     );
-
+    let output = output::resolve(output)?;
+    output::check_output(&source, &output)?;
     check::check_gltf_files(&source)?;
 
     for set in &SETS {
-        let folder = output.join(set.folder);
-        run_one_set(&source, &folder, set.astc_block)
+        run_one_set(set, &source, &output)
             .with_context(|| format!("the {} set is not complete", set.folder))?;
+        let folder = output.join(set.folder);
         println!(
             "{}: {} bytes in {}",
             set.folder,
@@ -94,16 +92,29 @@ fn process_all_sets(source: &Path, output: &Path) -> Result<()> {
 
 /// Uses a new process because Bevy reads the block size from the environment, and changing the
 /// environment of a running program is unsafe.
-fn run_one_set(source: &Path, output: &Path, astc_block: Option<&str>) -> Result<()> {
+fn run_one_set(set: &TextureSet, source: &Path, output: &Path) -> Result<()> {
     let mut command = Command::new(env::current_exe()?);
-    command.arg(ONE_SET).arg(source).arg(output);
-    match astc_block {
+    command.args([ONE_SET, set.folder]).arg(source).arg(output);
+    match set.astc_block {
         Some(block) => command.env(ASTC_VARIABLE, block),
         None => command.env_remove(ASTC_VARIABLE),
     };
     let status = command.status()?;
     ensure!(status.success(), "processing stopped with {status}");
     Ok(())
+}
+
+/// Checks the output again, because this is the process that lets Bevy delete files.
+fn process_one_set(set: &OsStr, source: &Path, output: &Path) -> Result<()> {
+    let set = SETS
+        .iter()
+        .find(|known| set == known.folder)
+        .with_context(|| format!("there is no set named {}", set.display()))?;
+    let source = output::resolve(source)?;
+    let output = output::resolve(output)?;
+    output::check_output(&source, &output)?;
+    output::claim_output(&output)?;
+    process::process_folder(&source, &output.join(set.folder))
 }
 
 fn total_size(folder: &Path) -> Result<u64> {

@@ -64,23 +64,7 @@ impl Project {
     }
 
     fn process_into(&self, output: &Path) -> Result<Output> {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_process_assets"))
-            .arg(self.source())
-            .arg(output)
-            // The BC set must not depend on the caller's environment.
-            .env("BEVY_COMPRESSED_IMAGE_SAVER_ASTC", "8x8")
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let deadline = Instant::now() + Duration::from_secs(120);
-        while child.try_wait()?.is_none() {
-            if Instant::now() > deadline {
-                child.kill()?;
-                anyhow::bail!("the program did not end by itself");
-            }
-            thread::sleep(Duration::from_millis(10));
-        }
-        Ok(child.wait_with_output()?)
+        run_program(&self.source(), output)
     }
 
     fn process(&self) -> Result<()> {
@@ -103,18 +87,42 @@ impl Project {
     }
 }
 
+fn run_program(source: &Path, output: &Path) -> Result<Output> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_process_assets"))
+        .arg(source)
+        .arg(output)
+        // The BC set must not depend on the caller's environment.
+        .env("BEVY_COMPRESSED_IMAGE_SAVER_ASTC", "8x8")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while child.try_wait()?.is_none() {
+        if Instant::now() > deadline {
+            child.kill()?;
+            anyhow::bail!("the program did not end by itself");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    Ok(child.wait_with_output()?)
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
 fn write_texture(path: &Path, seed: u32) -> Result<()> {
-    let pixels = (0..SIZE * SIZE)
-        .flat_map(|pixel| [(pixel * seed) as u8, (pixel / SIZE * 9) as u8, 200, 255])
+    write_texture_of_size(path, seed, SIZE)
+}
+
+fn write_texture_of_size(path: &Path, seed: u32, size: u32) -> Result<()> {
+    let pixels = (0..size * size)
+        .flat_map(|pixel| [(pixel * seed) as u8, (pixel / size * 9) as u8, 200, 255])
         .collect();
     let image = Image::new(
         Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width: size,
+            height: size,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
@@ -323,4 +331,268 @@ fn names_a_file_type_without_a_loader() -> Result<()> {
     let project = Project::new("no_loader")?;
     fs::write(project.source().join("music.ogg"), "")?;
     project.expect_failure("music.ogg", "no loader")
+}
+
+/// An empty folder for a test that needs more than one [`Project`] has.
+fn empty_folder(name: &str) -> Result<PathBuf> {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    if root.exists() {
+        fs::remove_dir_all(&root)?;
+    }
+    fs::create_dir_all(&root)?;
+    Ok(root)
+}
+
+/// Creates a folder with the kinds of files that Bevy deletes, overwrites or skips.
+fn write_user_files(folder: &Path) -> Result<()> {
+    fs::create_dir_all(folder.join("more"))?;
+    fs::write(folder.join("notes.txt"), "notes")?;
+    fs::write(folder.join("readme.md"), "read me")?;
+    fs::write(folder.join("readme.md.meta"), "not from Bevy")?;
+    fs::write(folder.join(".hidden"), "hidden")?;
+    write_texture(&folder.join("more/color.png"), 5)
+}
+
+/// Reads everything below `root`: the content of files, and `None` for folders.
+fn snapshot(root: &Path) -> Result<BTreeMap<PathBuf, Option<Vec<u8>>>> {
+    let mut entries = BTreeMap::new();
+    let mut folders = vec![root.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for entry in folder.read_dir()? {
+            let path = entry?.path();
+            let content = if path.is_dir() {
+                folders.push(path.clone());
+                None
+            } else {
+                Some(fs::read(&path)?)
+            };
+            entries.insert(path, content);
+        }
+    }
+    Ok(entries)
+}
+
+/// Expects a message that names `culprit` and gives `advice`, and no change at all below `root`.
+fn expect_refusal(
+    root: &Path,
+    source: &str,
+    output: &str,
+    culprit: &str,
+    advice: &str,
+) -> Result<()> {
+    let before = snapshot(root)?;
+    let result = run_program(&root.join(source), &root.join(output))?;
+    let message = stderr(&result);
+    ensure!(
+        !result.status.success(),
+        "{source} to {output}: the program reported success"
+    );
+    // Compares the end of the path only, because the program follows links in the folders above.
+    let culprit = Path::new(culprit).display().to_string();
+    ensure!(
+        message.contains(&culprit) && message.contains(advice),
+        "{source} to {output}: the message does not name {culprit} and say {advice:?}:\n{message}"
+    );
+    ensure!(
+        before == snapshot(root)?,
+        "{source} to {output}: files changed"
+    );
+    Ok(())
+}
+
+const OVERLAP: &str =
+    "overlap, so processing would delete source files; choose an output folder where";
+const NOT_OURS: &str = "choose another output folder, or delete it if it comes from an older";
+#[cfg(unix)]
+const LINK: &str = "remove the link or choose another output folder";
+
+#[test]
+fn refuses_a_set_folder_that_overlaps_the_source() -> Result<()> {
+    let root = empty_folder("overlap")?;
+    for (source, output, set) in [
+        ("equal/bc", "equal", "bc"),
+        ("equal_astc/astc", "equal_astc", "astc"),
+        ("source_in_set/bc/game", "source_in_set", "bc"),
+        ("source_in_astc/astc/a/b", "source_in_astc", "astc"),
+        ("set_in_source", "set_in_source", "bc"),
+        ("deeper_in_source", "deeper_in_source/new/output", "bc"),
+        ("parent/bc", "parent/bc/more/../..", "bc"),
+        ("parent_of_new/bc", "parent_of_new/new/..", "bc"),
+        ("parent_in_both/x/../bc/game", "parent_in_both/y/..", "bc"),
+    ] {
+        fs::create_dir_all(root.join("parent_in_both/x"))?;
+        write_user_files(&root.join(source))?;
+        expect_refusal(&root, source, output, set, OVERLAP)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn refuses_set_folders_that_it_did_not_make() -> Result<()> {
+    let root = empty_folder("not_ours")?;
+    write_user_files(&root.join("source"))?;
+    for set in ["bc", "astc"] {
+        let full = format!("full_{set}");
+        write_user_files(&root.join(&full).join(set))?;
+        expect_refusal(&root, "source", &full, set, NOT_OURS)?;
+
+        let hidden = format!("hidden_{set}");
+        fs::create_dir_all(root.join(&hidden).join(set))?;
+        fs::write(root.join(&hidden).join(set).join(".hidden"), "hidden")?;
+        expect_refusal(&root, "source", &hidden, set, NOT_OURS)?;
+
+        let file = format!("file_{set}");
+        fs::create_dir_all(root.join(&file))?;
+        fs::write(root.join(&file).join(set), "a file")?;
+        expect_refusal(&root, "source", &file, set, "choose another output folder")?;
+    }
+    Ok(())
+}
+
+#[test]
+fn refuses_logs_that_it_did_not_make() -> Result<()> {
+    let root = empty_folder("logs")?;
+    write_user_files(&root.join("source"))?;
+    for (output, log) in [("bc_log", "bc.log"), ("astc_log", "astc.log")] {
+        fs::create_dir_all(root.join(output))?;
+        fs::write(root.join(output).join(log), "Begin my own notes\n")?;
+        expect_refusal(&root, "source", output, log, NOT_OURS)?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn refuses_links_to_the_source() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let root = empty_folder("links_to_source")?;
+    write_user_files(&root.join("real/bc"))?;
+    symlink("real", root.join("link"))?;
+    expect_refusal(&root, "real/bc", "link", "real/bc", OVERLAP)?;
+    expect_refusal(&root, "link/bc", "real", "real/bc", OVERLAP)?;
+    expect_refusal(&root, "real/bc", "new/../link/new/..", "real/bc", OVERLAP)?;
+    expect_refusal(&root, "real/bc", "link/bc/new", "real/bc/new/bc", OVERLAP)?;
+
+    for set in ["bc", "astc"] {
+        let output = format!("linked_{set}");
+        fs::create_dir_all(root.join(&output))?;
+        symlink("../real/bc", root.join(&output).join(set))?;
+        expect_refusal(&root, "real/bc", &output, set, OVERLAP)?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn refuses_links_to_other_folders() -> Result<()> {
+    use std::os::unix::fs::symlink;
+
+    let project = Project::new("links_to_others")?;
+    let root = &project.root;
+    write_user_files(&root.join("user"))?;
+    fs::create_dir_all(root.join("empty"))?;
+
+    fs::create_dir_all(root.join("new_output"))?;
+    symlink("../empty", root.join("new_output/astc"))?;
+    expect_refusal(root, "source", "new_output", "new_output/astc", LINK)?;
+
+    project.process()?;
+    fs::rename(root.join("output/astc"), root.join("old_astc"))?;
+    symlink("../user", root.join("output/astc"))?;
+    expect_refusal(root, "source", "output", "output/astc", LINK)?;
+
+    fs::remove_file(root.join("output/astc"))?;
+    symlink("../../user", root.join("output/bc/user"))?;
+    expect_refusal(root, "source", "output", "output/bc/user", LINK)?;
+
+    fs::remove_file(root.join("output/bc/user"))?;
+    fs::remove_file(root.join("output/bc.log"))?;
+    symlink("../user/notes.txt", root.join("output/bc.log"))?;
+    expect_refusal(root, "source", "output", "output/bc.log", LINK)
+}
+
+#[test]
+fn leaves_other_files_in_the_output_folder_alone() -> Result<()> {
+    let project = Project::new("neighbours")?;
+    write_user_files(&project.output())?;
+    write_user_files(&project.output().join("other"))?;
+    fs::create_dir_all(project.output().join("bc"))?;
+    let before = snapshot(&project.output())?;
+    project.process()?;
+    project.process()?;
+
+    let after = snapshot(&project.output())?;
+    for (path, content) in &before {
+        assert!(after.get(path) == Some(content), "{}", path.display());
+    }
+    Ok(())
+}
+
+#[test]
+fn set_folders_hold_only_assets() -> Result<()> {
+    let project = Project::new("only_assets")?;
+    project.process()?;
+    for set in ["bc", "astc"] {
+        let files: Vec<_> = snapshot(&project.output().join(set))?
+            .into_keys()
+            .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+            .collect();
+        assert_eq!(
+            files,
+            [
+                "color.png",
+                "color.png.meta",
+                "data.png",
+                "data.png.meta",
+                "normal.png",
+                "normal.png.meta",
+                "scene.gltf",
+                "scene.gltf.meta"
+            ]
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn continues_a_killed_run() -> Result<()> {
+    let project = Project::new("killed")?;
+    // Large enough that it is still being compressed when the program is killed.
+    write_texture_of_size(&project.source().join("color.png"), 1, 512)?;
+
+    // Killing the usual command would leave the process it started for the set running.
+    let mut child = Command::new(env!("CARGO_BIN_EXE_process_assets"))
+        .args(["--one-set", "bc"])
+        .arg(project.source())
+        .arg(project.output())
+        .env_remove("BEVY_COMPRESSED_IMAGE_SAVER_ASTC")
+        .spawn()?;
+    let log = project.output().join("bc.log");
+    let read_log = || fs::read_to_string(&log).unwrap_or_default();
+    while !read_log().contains("Begin color.png") {
+        ensure!(child.try_wait()?.is_none(), "the program ended too early");
+        thread::sleep(Duration::from_millis(1));
+    }
+    child.kill()?;
+    child.wait()?;
+    assert!(!read_log().contains("End color.png"));
+
+    project.process()?;
+    let clean_output = project.root.join("clean_output");
+    let result = project.process_into(&clean_output)?;
+    ensure!(result.status.success(), "{}", stderr(&result));
+    assert!(read_tree(&project.output())? == read_tree(&clean_output)?);
+    Ok(())
+}
+
+#[test]
+fn continues_after_a_log_line_was_cut_short() -> Result<()> {
+    let project = Project::new("cut_log")?;
+    project.process()?;
+    let before = read_tree(&project.output())?;
+    fs::write(project.output().join("bc.log"), "Begin color.png\nEn")?;
+    project.process()?;
+    assert!(before == read_tree(&project.output())?);
+    Ok(())
 }

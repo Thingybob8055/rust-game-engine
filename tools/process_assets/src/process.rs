@@ -31,8 +31,14 @@ const BLOCK_SIZE: u32 = 4;
 /// Files that games never load by themselves: glTF buffers, notes and licenses.
 const EXTENSIONS_WITHOUT_LOADER: [&str; 3] = ["bin", "md", ""];
 
+/// Bevy's log of started and finished files. It is next to the set folder, not in it, because Bevy
+/// would treat it as an asset there.
+pub fn log_file(output: &Path) -> PathBuf {
+    output.with_extension("log")
+}
+
 pub fn process_folder(source: &Path, output: &Path) -> Result<()> {
-    let log_file = output.with_extension("log");
+    let log_file = log_file(output);
     exit_on_panic(log_file.clone());
 
     let mut app = App::new();
