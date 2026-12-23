@@ -130,8 +130,9 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - **Owner:** platform.
 - **Owns:** `crates/engine_platform/src/lifecycle`, `apps/gallery/src/pages/input.rs`, fixes in the phone shells.
 - **Depends on:** M0-R1, M0-P2, M1-P1.
-- **Deliverable:** a gallery page with Bevy UI text over our image, showing every pointer, key and gamepad event, a running clock and a count of resumes. Fixes for whatever fails.
+- **Deliverable:** a gallery page with Bevy UI text over our image, showing every pointer, key and gamepad event, a running clock, a count of resumes and the safe area. The safe area comes from a small addition to `engine_platform`, because Bevy has none. Fixes for whatever fails.
 - **Accept:**
+  - [ ] CI: on a simulated iPhone with a notch, the page's text stays inside the safe area.
   - [ ] VM: two touches injected in Chrome show two markers with stable IDs. A tab hidden for a minute resumes with no game-time jump.
   - [ ] CI: 20 background and foreground cycles in the emulator and in the simulator with no crash or time jump. Two-finger touch in the emulator.
   - [ ] USER: the same 20 cycles, and two-finger touch in the app and in the browser, on both real phones. The Windows row.
@@ -340,12 +341,12 @@ Bevy facts were read in its source at tag v0.20.1.
 | D2 | App shells may use `cfg(target_*)`, and `unsafe` only for the exported entry point. | A phone entry point needs an exported symbol, which Rust counts as unsafe. |
 | D3 | The M1 simulation hash is no longer a separate criterion. M4's physics match after 3,600 steps covers it. M4-G1 can start as soon as M1-P1 lands. | The lead agent dropped it in the new plan. Starting M4-G1 early keeps the main benefit, which was finding differences between platforms before a game depends on them. |
 | D4 | The `engine` facade starts in M1, with `engine_platform`. | Two crates of ours exist from then on, and later packages need one place to register. |
-| D5 | `engine_render` writes its own extraction for mesh instances, lights and skins. It reuses Bevy's mesh and texture upload, light cluster assignment and shadow cascades. | The plan says Bevy's extraction does this, but `extract_meshes_*`, `extract_lights` and `extract_skins` are in `bevy_pbr`. Cluster assignment and cascades are in `bevy_light`, which we keep. |
-| D6 | The overlay is ours, small, on Bevy UI and `bevy_diagnostic`. Don't enable `render_dev_tools`. | The plan names Bevy's developer tools, but the `render` feature that holds the overlay in `bevy_dev_tools` depends on `bevy_pbr`. |
-| D7 | 2D uses Bevy's sprite renderer. `engine_render` gets no sprite code. | `bevy_sprite_render` works without `bevy_pbr`, and our rule is Bevy first. The plan's crate table still lists sprites as ours. |
+| D5 | `engine_render` writes its own extraction for mesh instances, lights and skins. It reuses Bevy's mesh and texture upload, light cluster assignment and shadow cascades. | The plan first assumed Bevy's extraction does this, but `extract_meshes_*`, `extract_lights` and `extract_skins` are in `bevy_pbr`. Cluster assignment and cascades are in `bevy_light`, which we keep. |
+| D6 | The overlay is ours, small, on Bevy UI and `bevy_diagnostic`. Don't enable `render_dev_tools`. | The plan first named Bevy's developer tools, but the `render` feature that holds the overlay in `bevy_dev_tools` depends on `bevy_pbr`. |
+| D7 | 2D uses Bevy's sprite renderer. `engine_render` gets no sprite code. | `bevy_sprite_render` works without `bevy_pbr`, and our rule is Bevy first. |
 | D8 | The development server offers a local certificate for browsers on other devices. | Browsers offer WebGPU only on secure pages. `localhost` counts as secure; a computer's Wi-Fi address does not. |
 | D9 | Text entry on Android is a gap we fill, like browsers. | winit 0.30.13 opens the Android keyboard but handles only motion and key events, not text events. M5-P1 confirms it by running it first. |
-| D10 | 3D gizmos need our own line pass. It is built in M7-E3, or earlier if a package cannot be debugged without it. | The plan says Bevy's gizmos work on top of ours. In `bevy_gizmos_render`, the 3D pipeline is compiled only with `bevy_pbr`. |
+| D10 | 3D gizmos need our own line pass. It is built in M7-E3, or earlier if a package cannot be debugged without it. | In `bevy_gizmos_render`, the 3D pipeline is compiled only with `bevy_pbr`. |
 | D11 | Every GPU resource in `engine_render` is created in Bevy's `RenderStartup` schedule. | Bevy runs that schedule again after a device is recovered, so our resources come back with its own. |
 | D12 | M3 includes a first Extended path. M6 adds multi-draw to it. | The plan puts tiers in M3 and Extended in M6. Without an Extended path in M3, "forcing Base still matches" would compare Base with itself. |
 | D13 | The editor saves Bevy's `.scn.ron` files, which refer to glTF for meshes. | Bevy 0.20 has no `.bsn` loader and cannot write glTF. `bevy_world_serialization` reads and writes `.scn.ron` today. |

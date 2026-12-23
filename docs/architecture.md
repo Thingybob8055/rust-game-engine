@@ -6,7 +6,7 @@ Revised on 23 December 2026, after the decision to use Bevy with a custom render
 
 - **Use full [Bevy](https://bevy.org/news/bevy-0-20/) 0.20 for everything except how things look.** That covers the app, windowing, input, assets, scenes, audio, animation and UI.
 - **Own the renderer.** `engine_render` is a Bevy plugin that replaces `bevy_pbr`, Bevy's 3D renderer.
-- **Build it on `bevy_render`, not directly on wgpu.** Bevy's UI, gizmos and post effects then keep working on top of ours.
+- **Build it on `bevy_render`, not directly on wgpu.** Bevy's UI, sprites and post effects then keep working on top of ours.
 - **Modern GPUs only.** WebGPU browsers and Vulkan 1.1 or newer, with no WebGL2 or OpenGL fallback.
 - **Add another crate of our own only for a gap in Bevy that we can name.** The list is [below](#gaps-in-bevy-that-we-fill).
 
@@ -45,7 +45,7 @@ This is a proven shape: [Tiny Glade](https://80.lv/articles/exclusive-tiny-glade
 | | On `bevy_render` | Directly on wgpu |
 | --- | --- | --- |
 | Window surfaces, including loss on Android | Provided | We write and test it on six targets |
-| Bevy UI, gizmos, sprites, post effects | Work on top of ours | We rewrite each one |
+| Bevy UI, sprites, post effects | Work on top of ours | We rewrite each one |
 | Mesh and texture upload, pipeline cache, render thread | Provided | We write them |
 | Control over passes, materials and lighting | Full | Full |
 | Cost | We follow Bevy's breaking releases | A second GPU device or a replaced render app |
@@ -54,7 +54,8 @@ Checked in Bevy 0.20.1's source:
 
 - Features are split into `3d_api` (scene data) and `3d_bevy_render` (Bevy's renderer), and its [manifest](https://github.com/bevyengine/bevy/blob/v0.20.1/Cargo.toml) names custom renderers as the reason.
 - Each camera names the schedule that draws it, so our passes can be ordinary systems in that schedule. A pass gets the real wgpu command encoder, so nothing is hidden from us.
-- Bevy's UI, gizmo, sprite and post-processing renderers depend on `bevy_render` and `bevy_core_pipeline`. None requires `bevy_pbr`.
+- Bevy's UI, sprite and post-processing renderers depend on `bevy_render` and `bevy_core_pipeline`, not on `bevy_pbr`.
+- Some pieces do need `bevy_pbr`, so we write our own: extraction of meshes, lights and skins, 3D debug lines, and the on-screen overlay.
 - The glTF loader produces a renderer-neutral `GltfMaterial`, which we convert to our own material.
 
 A CI check fails if `bevy_pbr` or `webgl2` enters the build.
@@ -80,7 +81,7 @@ flowchart TD
 
 | Crate | Responsibility | Starts in |
 | --- | --- | --- |
-| `engine_render` | Our renderer: passes, materials, lights, shadows, sprites, GPU tiers | M0 |
+| `engine_render` | Our renderer: passes, extraction, materials, lights, shadows, GPU tiers | M0 |
 | `engine_platform` | Only the platform gaps listed below | M0 |
 | `engine` | One plugin group and re-exports, so a game adds one dependency | M2 |
 | `apps/gallery` | One page per feature, and the conformance app for every target | M0 |
@@ -93,7 +94,9 @@ flowchart TD
 | iOS 27 scene life cycle | See below | Use an existing plugin |
 | No usable GPU | Bevy 0.20.1 [panics](https://github.com/bevyengine/bevy/blob/v0.20.1/crates/bevy_render/src/renderer/mod.rs) | Check first, then show a message |
 | Gamepads on phones | Bevy uses gilrs, which has [no Android backend](https://docs.rs/gilrs/latest/gilrs/) and an [unmerged iOS one](https://gitlab.com/gilrs-project/gilrs/-/merge_requests/177) | Two small shims that send Bevy's own gamepad events |
-| Soft keyboard in browsers | winit cannot open it | A hidden text field, as [egui does](https://docs.rs/crate/eframe/latest/source/src/web/text_agent.rs) |
+| Text entry in browsers and on Android | winit cannot open a browser's keyboard, and on Android it opens one but ignores its text events | A hidden text field in browsers, as [egui does](https://docs.rs/crate/eframe/latest/source/src/web/text_agent.rs), and a small Android shim |
+| Phone notches | Bevy has no safe-area support | Report the safe area, so UI can stay inside it |
+| Audio on suspend | Bevy audio does not react to it | Pause and resume it ourselves |
 | Live edits on phones and browsers | Bevy's file watcher covers desktop | A small development server |
 | Choosing BC or ASTC textures on the web | Bevy's asset processor writes [one format per run](https://github.com/bevyengine/bevy/blob/v0.20.1/crates/bevy_image/src/compressed_image_saver/mod.rs) | Process twice, and pick the folder at startup |
 | Saves | Bevy has a settings crate but no save-game system | A small key and value store |
@@ -139,13 +142,13 @@ Bindless textures are [native-only in wgpu](https://docs.rs/wgpu/30.0.2/wgpu/str
 
 **Passes.** Bevy's per-camera schedule is the render graph. Our passes are systems in it, in this order: depth, shadows, opaque, transparent, then tone mapping. We don't write a second graph.
 
-**Scene data.** We read Bevy's own components: `Mesh3d`, `Camera3d`, `Transform`, `PointLight`, `DirectionalLight`. Bevy's extraction copies only what changed. Only the material component is ours, so scenes and glTF files load normally.
+**Scene data.** We read Bevy's own components: `Mesh3d`, `Camera3d`, `Transform`, `PointLight`, `DirectionalLight`. Our own extraction copies only what changed. We reuse Bevy's mesh and texture upload, light clustering and shadow cascades. Only the material component is ours, so scenes and glTF files load normally.
 
 **Materials.** One metallic-roughness material that matches glTF, plus custom materials that supply a surface function. No node graph.
 
 **Shaders.** [WESL](https://crates.io/crates/wesl), as Bevy 0.20 does. CI validates every variant. Pipelines are created during loading to avoid hitches.
 
-**Device loss.** Bevy rebuilds its render resources through its error handler. Ours must rebuild with them, and a debug command forces it.
+**Device loss.** By default Bevy quits the app. We install a handler that recovers instead, and create our GPU resources in the schedule Bevy reruns after recovery. A debug command forces a loss.
 
 ## Other systems
 
@@ -157,7 +160,8 @@ Bindless textures are [native-only in wgpu](https://docs.rs/wgpu/30.0.2/wgpu/str
 | Audio | Bevy audio | If M4 finds web playback stutters, switch to [`bevy_kira_audio`](https://crates.io/crates/bevy_kira_audio) |
 | Animation | Bevy animation | Our renderer supplies GPU skinning |
 | UI | Bevy UI and its widgets | Drawn by Bevy's UI renderer over our image |
-| Debug overlay | Bevy's developer tools | Frame time and diagnostics |
+| 2D | Bevy's sprite renderer | It works without `bevy_pbr` |
+| Debug overlay | Our own, small, on Bevy UI | Bevy's needs `bevy_pbr` |
 | Scripting | **Deferred** | Game code is Rust |
 | Networking | **Deferred** | Evaluate [lightyear](https://crates.io/crates/lightyear) first |
 
@@ -190,7 +194,7 @@ Bindless textures are [native-only in wgpu](https://docs.rs/wgpu/30.0.2/wgpu/str
 | Area | Choice | Main alternative | Reason |
 | --- | --- | --- | --- |
 | Foundation | Full Bevy | Own engine on Bevy's ECS | User decision; platform work is shared with Bevy |
-| Renderer base | `bevy_render` | wgpu directly | Keeps Bevy's UI, gizmos and surfaces |
+| Renderer base | `bevy_render` | wgpu directly | Keeps Bevy's UI, sprites and surfaces |
 | Scene components | Bevy's | Our own | Loaders, editors and plugins keep working |
 | Material | Ours | Bevy's `StandardMaterial` | It lives in `bevy_pbr`, and materials are the point of a custom renderer |
 | GPU baseline | WebGPU limits | WebGL2 too | User decision; one renderer with compute everywhere |
@@ -218,24 +222,24 @@ Order and exit criteria, not dates. "All six" means a desktop machine per OS, Ch
 *Exit:* a triangle drawn by our plugin follows the mouse or touch on all six. The iPhone build uses the iOS 27 SDK. CI builds all six, without `bevy_pbr`.
 
 **M1. Life cycle and input.** Mostly testing Bevy on each target and filling the gaps found.
-*Exit:* on both phones, 20 background and foreground cycles with no crash or time jump. A hidden browser tab resumes cleanly. Two-finger touch works on both phones, in the app and in the browser. An unsupported GPU shows a message on every target.
+*Exit:* on both phones, 20 background and foreground cycles with no crash or time jump. A hidden browser tab resumes cleanly. Two-finger touch works on both phones, in the app and in the browser. UI stays clear of notches. An unsupported GPU shows a message on every target.
 
 **M2. Content.** Meshes, textures, camera, one light, asset processing, live edits.
 *Exit:* the same glTF scene appears on all six. A texture edit reaches the phone and browser within 3 seconds. No frame exceeds 50 ms during loading. The scene survives a forced device loss.
 
-**M3. Renderer.** Materials, clustered lights, shadows, tone mapping, tiers.
+**M3. Renderer.** Materials, clustered lights, shadows, tone mapping, and tiers with a first Extended path.
 *Exit:* golden images pass on all six. The reference scene (500 objects, 32 lights, one shadowed sun) holds 60 fps at each device's chosen quality level. Forcing Base on desktop still matches.
 
 **M4. Playable 3D.** Physics, audio, animation, touch controls, phone gamepads.
 *Exit:* a small third-person game is completable on all six by touch, keyboard or gamepad. Physics results match across all six after 3,600 steps. Audio stops on suspend and returns.
 
 **M5. 2D, UI and shipping.** Sprites, text entry, saves, packaging.
-*Exit:* a small 2D game installs from TestFlight, a Google Play test track, a public URL and signed desktop packages. Saves survive an update.
+*Exit:* a small 2D game with menus and text entry installs from TestFlight, a Google Play test track, a public URL and signed desktop packages. Saves survive an update.
 
-**M6. Performance.** Extended tier and memory budgets.
+**M6. Performance.** Multi-draw in the Extended tier, and memory budgets.
 *Exit:* 10,000 objects at 60 fps on the desktop reference machine. A 30-minute phone session with no memory growth and no drop below target frame rate. Web download within the M2 budget.
 
-**M7. Editor.** Bevy's own editor is [the lead's next priority](https://bevy.org/news/bevys-sixth-birthday/), and the community [Jackdaw](https://jackdaweditor.com/) editor already supports Bevy 0.20. First test whether either can use our renderer. Build our own only if neither can.
+**M7. Editor.** Bevy's own editor is [the lead's next priority](https://bevy.org/news/bevys-sixth-birthday/), and the community [Jackdaw](https://jackdaweditor.com/) editor already supports Bevy 0.20. Jackdaw is built around Bevy's `StandardMaterial`, so expect to adapt it or build our own. Test both editors with our renderer first.
 *Exit:* move an object, undo, save, and see the change in a game running on a phone. Reopening and saving an unchanged scene produces an identical file.
 
 **Sample game.** A separate agent builds a complete game with only the public API, and reports every awkward or missing part.
