@@ -1,0 +1,181 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    name: Lint and project rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the workflow files
+        env:
+          VERSION: 1.7.12
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL --retry 3 -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+
+      - name: Install Bevy's build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev
+
+      - uses: ./.github/actions/rust
+
+      - run: cargo fmt --all --check
+
+      - name: Check for banned crates, banned features and misplaced platform code
+        run: python3 scripts/check_policy.py
+
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Bevy's libraries, software Vulkan and a virtual screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev \
+            libxcursor1 libxi6 libxkbcommon-x11-0 libxrandr2 \
+            mesa-vulkan-drivers vulkan-tools \
+            imagemagick xdotool xvfb
+
+      - name: Check that software Vulkan works
+        run: |
+          vulkaninfo --summary > "$RUNNER_TEMP/vulkan.txt"
+          cat "$RUNNER_TEMP/vulkan.txt"
+          grep --quiet llvmpipe "$RUNNER_TEMP/vulkan.txt"
+
+      - uses: ./.github/actions/rust
+
+      # `--workspace` in both steps keeps the feature set the same, so Bevy is built once.
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+
+      - name: Launch the gallery
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" \
+            python3 scripts/launch_check.py target/debug/gallery --output launch
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: launch-linux
+          path: launch
+          retention-days: 14
+
+  macos:
+    name: macOS
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust
+
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+
+      - name: Launch the gallery
+        run: python3 scripts/launch_check.py target/debug/gallery --output launch
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: launch-macos
+          path: launch
+          retention-days: 14
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust
+
+      # The runner has no GPU, so tests that need one get WARP, the software device in Windows.
+      - run: cargo build --workspace --locked
+      - run: cargo test --workspace --locked
+
+  windows-download:
+    name: Windows download
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      TARGET: x86_64-pc-windows-msvc
+      # Links the C runtime into the program, so a PC needs no Visual C++ package.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/rust
+
+      - run: cargo build --release --package gallery --target "$TARGET" --locked
+
+      - name: Assemble the download
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir download
+          cp "target/$TARGET/release/gallery.exe" download/
+          sed "s/@COMMIT@/$COMMIT/" scripts/gallery-windows-readme.txt > download/README.txt
+          python scripts/check_windows_exe.py download/gallery.exe
+
+      # GitHub zips the folder. This comes before the launch so that a failed launch can be studied.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-windows-x64
+          path: download
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Launch the gallery from the download
+        run: python scripts/launch_check.py download/gallery.exe --output launch
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: launch-windows
+          path: launch
+          retention-days: 14
