@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["apps/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Thingybob8055/rust-game-engine"
+publish = false
+
+[workspace.dependencies]
+gallery = { path = "apps/gallery" }
+
+# `bevy_pbr` and `webgl2` stay off: this engine has its own renderer and needs WebGPU.
+# `default_platform` is spelled out below because it includes `webgl2`.
+bevy = { version = "0.20.1", default-features = false, features = [
+    "default_app",
+    "3d_api",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "std",
+    "bevy_winit",
+    "multi_threaded",
+    "webgpu",
+    "x11",
+    "wayland",
+] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.web-release]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
