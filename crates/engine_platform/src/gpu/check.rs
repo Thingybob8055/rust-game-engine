@@ -4,7 +4,7 @@ use bevy::render::renderer::{
 };
 use bevy::render::settings::{RenderCreation, WgpuSettings, WgpuSettingsPriority};
 use thiserror::Error;
-use wgpu::{Adapter, AdapterInfo, Backend, Backends, DeviceType, Instance, Limits};
+use wgpu::{Adapter, Backend, Backends, DeviceType, Instance, Limits};
 
 /// A GPU that meets the engine's minimum, with its device already open.
 pub struct Gpu {
@@ -83,7 +83,7 @@ pub(super) async fn check() -> Result<Gpu, GpuError> {
         open_device(&adapter, &settings)
             .await
             .map_err(|source| GpuError::NoDevice {
-                gpu: adapter.get_info().name,
+                gpu: gpu_name(&adapter),
                 source,
             })?;
 
@@ -96,9 +96,8 @@ pub(super) async fn check() -> Result<Gpu, GpuError> {
 }
 
 fn check_adapter(adapter: &Adapter) -> Result<(), GpuError> {
-    let AdapterInfo {
-        name: gpu, backend, ..
-    } = adapter.get_info();
+    let gpu = gpu_name(adapter);
+    let backend = adapter.get_info().backend;
 
     match backend {
         Backend::Metal | Backend::Dx12 | Backend::BrowserWebGpu => {}
@@ -119,6 +118,16 @@ fn check_adapter(adapter: &Adapter) -> Result<(), GpuError> {
         Ok(())
     } else {
         Err(GpuError::BelowLimits { gpu, missing })
+    }
+}
+
+/// Browsers may hide the GPU's name to protect the player's privacy.
+fn gpu_name(adapter: &Adapter) -> String {
+    let name = adapter.get_info().name;
+    if name.is_empty() {
+        "the GPU".into()
+    } else {
+        name
     }
 }
 
