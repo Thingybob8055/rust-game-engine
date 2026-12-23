@@ -7,7 +7,7 @@ This file turns the [architecture plan](architecture.md) into work packages. The
 1. The lead agent starts one agent per package, on a branch named `cursor/<name>-0499`. Independent packages each get their own cloud machine.
 2. The author runs the checks in AGENTS.md, opens a pull request into `main`, and puts the package's proof in it.
 3. The testing agent checks the acceptance test at the pull request's head commit, without relying on the author's report. It never edits engine code. A new commit needs a new approval.
-4. The lead agent merges once CI is green, the testing agent has approved the head commit, and the project manager has approved.
+4. The lead agent merges once CI is green (except as in [D22](#decisions)), the testing agent has approved the head commit, and the project manager has approved.
 
 **Where a test can be checked**
 
@@ -35,7 +35,7 @@ This file turns the [architecture plan](architecture.md) into work packages. The
 | --- | --- | --- |
 | M0 Triangle everywhere | M0-R1, M0-P1, M0-P2, M0-T1, M0-T | All but M0-T |
 | M1 Life cycle and input | M1-P1, M1-P2, M1-T | M1-P1 with all of M0 |
-| M2 Content | M2-R1, M2-R2, M2-C1, M2-C2, M2-T | M2-C1 at any time; M2-R1 with M1; M2-C2 with M2-R2 |
+| M2 Content | M2-R1, M2-R2, M2-C1, M2-C2, M2-P1, M2-T | M2-C1 at any time; M2-R1 with M1; M2-C2 and M2-P1 with M2-R2 |
 | M3 Renderer | M3-R1 to M3-R4, M3-T1, M3-T | M3-T1 with any; the rest in order |
 | M4 Playable 3D | M4-G1 to M4-G4, M4-R1, M4-P1, M4-T | M4-G1, M4-G2, M4-G3 and M4-P1 with M2 and M3 |
 | M5 2D, UI and shipping | M5-P1, M5-P2, M5-G1, M5-P3, M5-T | M5-P1 with M5-P2 |
@@ -75,7 +75,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - Proof: a video shows a triangle drawn by our own renderer plugin in a Bevy app following the pointer in a Linux desktop window, and a video shows the same triangle following the pointer in a WebGPU browser
 
 ### M0-P1 CI for desktop and web
-- **Owner:** platform. **Status:** active.
+- **Owner:** platform. **Status:** landed.
 - **Owns:** `.github/workflows/checks.yml`, `.github/workflows/web.yml`, `scripts`.
 - **Depends on:** nothing. Its image checks need M0-R1.
 - **Deliverable:** AGENTS.md checks on every pull request. Builds and launch screenshots for Windows, macOS, Linux and web. A check that fails if `bevy_pbr` or `webgl2` enters any target's build. A downloadable Windows build from every run on `main`. Read-only token, actions pinned by commit.
@@ -192,6 +192,18 @@ The user can test on Windows now. Each row goes to the user after the named pack
   - [ ] USER: a texture edit reaches a real phone and its browser within 3 seconds over Wi-Fi.
 - Proof: a video shows a texture file being edited and the running gallery in a WebGPU browser changing within 3 seconds, without a reload of the page
 
+### M2-P1 Smaller web build
+- **Owner:** platform.
+- **Owns:** `apps/gallery/index.html`, new `apps/gallery/Trunk.toml`, `.github/workflows/web.yml`, `scripts/check_policy.py`, the web lines of `README.md`.
+- **Depends on:** M0-P1 and the follow-up that wires in the harness, M2-R1.
+- **Deliverable:** `wasm-opt` turned on for release web builds, with its version pinned in `Trunk.toml`. CI builds with `trunk build --release`, because Trunk skips `wasm-opt` without it, and checks the `wasm-opt` download by hash. In a separate commit, the `cfg` check covers the library code of every app and game: only `src/main.rs`, `Cargo.toml` and the separate iOS and Android shell folders may use `cfg(target_*)`.
+- **Accept:**
+  - [ ] VM: built from the same commit with and without this change, the web file is smaller both uncompressed and compressed. All four sizes are in the pull request.
+  - [ ] VM: in Chrome, the triangle and scene pages match the build without `wasm-opt` within tolerance, with no console errors.
+  - [ ] CI: the web job passes, and its web file is about the same size as the optimized one built on the VM.
+  - [ ] VM: a planted `cfg(target_os)` in `src/lib.rs` of a new app and of a new game fails the policy check. The same line in `src/main.rs` passes.
+- Proof: a saved run of the gallery in a WebGPU browser shows its network log listing a smaller web file than before the change, both as transferred and once unpacked
+
 ### M2-T Milestone check and budgets
 - **Owner:** testing. **Depends on:** all of M2, M1-T.
 - **Deliverable:** results for M2's exit criterion, plus the measured web download size and peak memory. The project manager sets the budgets from these numbers and records them in Decisions.
@@ -246,7 +258,7 @@ M3-R1 to M3-R4 all edit `engine_render`, so they run in order.
 | M4-G3 | gameplay | `crates/engine/src/touch_controls`, its gallery page | M1-P2 | On-screen stick and buttons, on Bevy UI | VM: two injected touches in Chrome move the stick and press a button together |
 | M4-P1 | platform | `crates/engine_platform/src/gamepad`, the Android activity | M1-P2 | Gamepad shims for iOS and Android that send Bevy's gamepad events | CI: injected events in the emulator. USER: a real gamepad on both phones |
 | M4-R1 | renderer | `crates/engine_render`, its gallery page | M3-R3 | GPU skinning for Bevy animation, including shadows | VM and CI: golden images of fixed poses |
-| M4-G4 | gameplay | `apps/third_person` | M4-G1 to M4-G3, M4-P1, M4-R1, M3-R4 | A small third-person game with an ending | VM: a scripted run finishes it on Linux and in Chrome. CI: on all six. USER: finished by touch, keyboard and gamepad |
+| M4-G4 | gameplay | `apps/third_person` | M4-G1 to M4-G3, M4-P1, M4-R1, M3-R4, M2-P1 | A small third-person game with an ending | VM: a scripted run finishes it on Linux and in Chrome. CI: on all six. USER: finished by touch, keyboard and gamepad |
 | M4-T | testing | reports | all of M4, M3-T | Exit check | Every part of the exit criterion has a result or an open entry |
 
 - **M4-G1** Proof: saved runs of the gallery's physics page on Linux and in a WebGPU browser end with the same printed state hash after 3,600 steps
@@ -355,8 +367,12 @@ Bevy facts were read in its source at tag v0.20.1.
 | D15 | Tools that need extra Bevy features enable them in their own `Cargo.toml`. CI checks for `bevy_pbr` and `webgl2` per app, not only for the whole workspace. | Cargo merges features of packages built together, which can hide or cause a leak. |
 | D16 | The sample game is a third game, after M7, separate from the M4 and M5 games. | The user asked for it after the engine is built; the other two are exit criteria of their milestones. |
 | D17 | The project is dual licensed, MIT or Apache-2.0. Every crate sets `license.workspace = true`. | It matches Bevy and most Rust crates. |
-| D18 | Normal maps are read by format: X and Y from red and green in BC5, from green and alpha in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
+| D18 | Normal maps are read by format: X from red and Y from green in BC5; X from alpha and Y from green in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
 | D19 | ASTC stays at 4x4 blocks until M2-T measures the download. M2-T also measures 6x6. | On the reference scene, 4x4 saves GPU memory but only 4% of the download. 6x6 cut the ASTC files by about 46%; its quality has not been judged. |
+| D20 | Tools with their own Bevy features stay out of the workspace build and test commands in CI, and get a step of their own. Clippy keeps `--workspace`. An app that uses `AssetMode::Processed` sets `use_asset_processor_override: Some(false)`. | A `--workspace` build gives the gallery the tools' features too. That can hide a missing one, or make the app process assets at start-up. |
+| D21 | `default_font` is turned on by the gallery, not in the workspace list. | Cargo features only add up, so a game could not turn it off. The font covers ASCII only, and games should choose their own. |
+| D22 | A pull request may merge without its macOS job if every other check is green and that job got no runner: GitHub ended it with no runner and no steps, or it queued for 30 minutes on the head commit. A job that starts and fails still blocks. This does not cover iOS jobs, or pull requests that change macOS or iOS code; #2 is covered. The lead agent checks the macOS job on `main` after every merge. If it fails, the fix merges before anything else. After three merges in a row without a pass, no more code merges until it passes. | GitHub is short of Mac runners ([issue 15291](https://github.com/actions/runner-images/issues/15291)). A missing runner says nothing about our code, but the gap must stay small. M0 is not met until the job has passed on `main`. |
+| D23 | `engine_platform` may use `wgpu`, `winit` and system crates directly, in the versions Bevy uses. Its Linux message carries its own font file and does not turn on `default_font`. | The GPU check runs before Bevy starts. Turning the font on for Linux only would hide missing fonts on the other targets. |
 
 ## Open checks
 
@@ -364,7 +380,9 @@ Nothing here has passed. The testing agent removes a line only with evidence.
 
 | Check | Blocked by |
 | --- | --- |
-| Every CI check on Windows, macOS, web, simulator and emulator | M0-P1 and M0-P2 landing |
+| Every CI check on the iOS simulator and the Android emulator | M0-P2 landing |
+| macOS build, tests and launch in CI on `main`, for M0 | A free GitHub Mac runner. The lead agent checks after every merge (D22) |
+| The triangle checked in CI on Linux and in Chrome, for M0-P1 | A follow-up pull request that wires in the harness from #4 |
 | Every row of the Windows table | Its package landing, then the user |
 | All checks on a real iPhone, Android phone, Mac, Linux machine with a GPU, and Safari | User's devices |
 | Installing on an iPhone, from M0 | User's Apple signing |

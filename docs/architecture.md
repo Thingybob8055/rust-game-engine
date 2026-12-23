@@ -74,8 +74,12 @@ flowchart TD
   engine --> bevy["bevy 0.20"]
   render --> brender["bevy_render, bevy_core_pipeline"]
   platform --> bevy
+  platform --> wgpu["wgpu 30, same version as Bevy"]
+  platform -->|Linux only| winit["winit 0.30, same version as Bevy"]
   physics --> bevy
   bevy --> brender
+  bevy --> winit
+  brender --> wgpu
   devserver["tools/devserver"] --> bevy
 ```
 
