@@ -16,7 +16,9 @@ On Linux, first install Bevy's [system packages](https://github.com/bevyengine/b
 cargo run -p gallery
 ```
 
-The gallery shows a triangle, drawn by our own renderer, that follows the mouse or the first touch.
+The gallery has one page per feature. Name a page to open it: `cargo run -p gallery -- triangle` on desktop, or `?page=triangle` in the browser's address.
+
+- `triangle`, the default: a triangle, drawn by our own renderer, that follows the mouse or the first touch.
 
 For the web, install [Trunk](https://trunkrs.dev), then run `trunk serve` in `apps/gallery` and open the address it prints.
 

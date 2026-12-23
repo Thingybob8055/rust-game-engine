@@ -11,5 +11,8 @@ publish.workspace = true
 bevy.workspace = true
 engine_render.workspace = true
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys.workspace = true
+
 [lints]
 workspace = true
