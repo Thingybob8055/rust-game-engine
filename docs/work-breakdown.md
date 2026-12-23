@@ -67,7 +67,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - **Owner:** renderer. **Status:** active.
 - **Owns:** `crates/engine_render`, `apps/gallery/src`.
 - **Depends on:** nothing.
-- **Deliverable:** `engine_render` as a Bevy plugin with its own pass in the camera's schedule, drawing a triangle that follows mouse or touch. The gallery gets a page list with one file per page.
+- **Deliverable:** `engine_render` as a Bevy plugin with its own pass in the camera's schedule, drawing a triangle that follows mouse or touch.
 - **Accept:**
   - [ ] VM: on Linux and in Chrome, two screenshots with the pointer in different places show the triangle at each place.
   - [ ] VM: `cargo tree` for the gallery shows no `bevy_pbr`, for Linux and for wasm32.
@@ -149,7 +149,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - **Owner:** renderer.
 - **Owns:** `crates/engine_render`, `apps/gallery/src/pages/scene.rs`.
 - **Depends on:** M0-R1. The facade line waits for M1-P1.
-- **Deliverable:** our own extraction of `Mesh3d` instances and lights, sending only changes (see [D5](#decisions)). Our material component with colour and base texture, filled from `GltfMaterial` through a glTF loader extension. Depth, camera and one directional light. A visible placeholder for a missing texture.
+- **Deliverable:** first, a gallery page list with one file per page, chosen at start-up, pushed early because other packages add pages. Then our own extraction of `Mesh3d` instances and lights, sending only changes (see [D5](#decisions)). Our material component with colour and base texture, filled from `GltfMaterial` through a glTF loader extension. Depth, camera and one directional light. A visible placeholder for a missing texture.
 - **Accept:**
   - [ ] VM: a glTF scene looks the same on Linux and in Chrome within tolerance.
   - [ ] VM: with nothing moving, no instances are sent to the GPU per frame. A despawned entity disappears.
