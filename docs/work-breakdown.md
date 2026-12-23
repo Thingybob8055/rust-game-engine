@@ -75,7 +75,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
 - Proof: a video shows a triangle drawn by our own renderer plugin in a Bevy app following the pointer in a Linux desktop window, and a video shows the same triangle following the pointer in a WebGPU browser
 
 ### M0-P1 CI for desktop and web
-- **Owner:** platform. **Status:** active.
+- **Owner:** platform. **Status:** landed.
 - **Owns:** `.github/workflows/checks.yml`, `.github/workflows/web.yml`, `scripts`.
 - **Depends on:** nothing. Its image checks need M0-R1.
 - **Deliverable:** AGENTS.md checks on every pull request. Builds and launch screenshots for Windows, macOS, Linux and web. A check that fails if `bevy_pbr` or `webgl2` enters any target's build. A downloadable Windows build from every run on `main`. Read-only token, actions pinned by commit.
@@ -380,7 +380,7 @@ Nothing here has passed. The testing agent removes a line only with evidence.
 
 | Check | Blocked by |
 | --- | --- |
-| Every CI check on Windows, macOS, web, simulator and emulator | M0-P1 and M0-P2 landing |
+| Every CI check on the iOS simulator and the Android emulator | M0-P2 landing |
 | macOS build, tests and launch in CI on `main`, for M0 | A free GitHub Mac runner. The lead agent checks after every merge (D22) |
 | The triangle checked in CI on Linux and in Chrome, for M0-P1 | A follow-up pull request that wires in the harness from #4 |
 | Every row of the Windows table | Its package landing, then the user |
