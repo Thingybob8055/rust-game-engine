@@ -9,7 +9,7 @@ use bevy::{
     window::ExitCondition,
     winit::WinitPlugin,
 };
-use engine_render::{EngineRenderPlugin, Triangle};
+use engine_render::{EngineRenderPlugin, Material3d, Triangle};
 
 fn run(app: &mut App) {
     app.add_plugins(EngineRenderPlugin);
@@ -19,6 +19,8 @@ fn run(app: &mut App) {
         .world_mut()
         .spawn((Camera3d::default(), Triangle::default()))
         .id();
+    app.world_mut()
+        .spawn((Mesh3d::default(), Material3d::default()));
     app.update();
     app.update();
     assert!(app.get_sub_app(RenderApp).is_none());

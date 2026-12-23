@@ -18,7 +18,7 @@ pub(crate) fn plugin(app: &mut App) {
 
 /// The mouse or the first touch, whichever moved last.
 #[derive(Resource, Default)]
-struct Pointer {
+pub(super) struct Pointer {
     /// In logical pixels from the window's top left corner. `None` until the pointer first moves.
     position: Option<Vec2>,
     /// The finger being followed, so that a second one does not take over.

@@ -8,8 +8,11 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-bevy.workspace = true
+bevy = { workspace = true, features = ["default_font"] }
 engine_render.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys.workspace = true
 
 [lints]
 workspace = true
