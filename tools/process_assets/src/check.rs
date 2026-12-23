@@ -202,10 +202,26 @@ fn decode_uri(uri: &str) -> Result<String> {
     Ok(String::from_utf8(bytes)?)
 }
 
-/// Reads the colour type from the PNG header.
+/// Looks for an alpha channel, or for a `tRNS` chunk, which adds transparency to the other kinds of
+/// PNG, such as those with a palette.
 fn is_png_with_alpha(bytes: &[u8]) -> bool {
     const ALPHA_BIT: u8 = 4;
-    bytes.starts_with(b"\x89PNG") && bytes.get(25).is_some_and(|kind| kind & ALPHA_BIT != 0)
+    const CHECKSUM_SIZE: usize = 4;
+    let Some(mut chunks) = bytes.strip_prefix(b"\x89PNG\r\n\x1a\n") else {
+        return false;
+    };
+    while let Some((length, rest)) = chunks.split_first_chunk()
+        && let Some((kind, rest)) = rest.split_first_chunk::<4>()
+        && let Some((data, rest)) = rest.split_at_checked(u32::from_be_bytes(*length) as usize)
+    {
+        match kind {
+            b"IHDR" if data.get(9).is_some_and(|color| color & ALPHA_BIT != 0) => return true,
+            b"tRNS" => return true,
+            b"IDAT" => return false,
+            _ => chunks = rest.get(CHECKSUM_SIZE..).unwrap_or_default(),
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -222,5 +238,35 @@ mod tests {
         assert_eq!(decode_uri("a%20b%C3%A9.png")?, "a b\u{e9}.png");
         assert!(decode_uri("100%.png").is_err());
         Ok(())
+    }
+
+    #[test]
+    fn finds_transparency_in_every_kind_of_png() {
+        const RGB: u8 = 2;
+        const PALETTE: u8 = 3;
+        const RGBA: u8 = 6;
+        for (color, chunks, has_alpha) in [
+            (RGB, &[b"IDAT"][..], false),
+            (RGB, &[b"tRNS", b"IDAT"], true),
+            (PALETTE, &[b"PLTE", b"IDAT"], false),
+            (PALETTE, &[b"PLTE", b"tRNS", b"IDAT"], true),
+            (RGBA, &[b"IDAT"], true),
+        ] {
+            let header = [0, 0, 0, 4, 0, 0, 0, 4, 8, color, 0, 0, 0];
+            let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+            append_chunk(&mut png, b"IHDR", &header);
+            for kind in chunks {
+                append_chunk(&mut png, kind, &[0; 3]);
+            }
+            assert_eq!(is_png_with_alpha(&png), has_alpha, "{color} {chunks:?}");
+        }
+    }
+
+    fn append_chunk(png: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+        const UNCHECKED_CHECKSUM: [u8; 4] = [0; 4];
+        png.extend((data.len() as u32).to_be_bytes());
+        png.extend(kind);
+        png.extend(data);
+        png.extend(UNCHECKED_CHECKSUM);
     }
 }
