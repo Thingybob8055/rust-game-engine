@@ -48,6 +48,9 @@ Run all of these and fix what fails. CI runs them again, with the other targets.
 3. `cargo test --workspace`
 4. `cargo check --target wasm32-unknown-unknown -p gallery`
 
+To test WebGPU in Chrome without a real GPU, use all of these flags. On our Linux VM, the GPU device was lost without the last three:
+`--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`
+
 Do not silence a lint, delete a test or loosen a tolerance to get a pass. Run one cargo command at a time.
 
 ## Commits and branches
