@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 0x401000 is Vulkan 1.1. -->
+    <uses-feature
+        android:name="android.hardware.vulkan.version"
+        android:required="true"
+        android:version="0x401000" />
+
+    <application
+        android:label="Engine gallery"
+        android:theme="@style/Theme.AppCompat.NoActionBar">
+        <!--
+            Every change there is. For one that is missing here, Android recreates the activity in the
+            same process, where winit 0.30 cannot start again, and the screen stays black. For example,
+            a new wallpaper can change `assetsPaths`.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="assetsPaths|colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+            android:exported="true">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="gallery_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
