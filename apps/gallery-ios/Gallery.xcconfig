@@ -1,0 +1,14 @@
+PRODUCT_NAME = Gallery
+PRODUCT_BUNDLE_IDENTIFIER = io.github.thingybob8055.gallery
+INFOPLIST_FILE = Info.plist
+IPHONEOS_DEPLOYMENT_TARGET = 16.0
+TARGETED_DEVICE_FAMILY = 1,2
+SDKROOT = iphoneos
+// Xcode 27 needs an Apple silicon Mac, so its simulators are arm64 too.
+ARCHS = arm64
+CODE_SIGN_STYLE = Automatic
+// The Rust build phase runs Cargo, which reads and writes outside the paths Xcode would allow.
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+
+// Your Apple team and bundle identifier. Git ignores this file; see README.md.
+#include? "Signing.xcconfig"

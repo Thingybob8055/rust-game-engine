@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+def minApi = 26
+def abi = providers.gradleProperty('abi').getOrElse('arm64-v8a')
+
+android {
+    namespace = 'io.github.thingybob8055.gallery'
+    compileSdk = 36
+    ndkVersion = '29.0.14206865'
+
+    defaultConfig {
+        applicationId = 'io.github.thingybob8055.gallery'
+        minSdk = minApi
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+        ndk {
+            abiFilters abi
+        }
+    }
+}
+
+dependencies {
+    // android-activity 0.6 compiles its own copy of the native half of exactly this version.
+    implementation 'androidx.games:games-activity:4.4.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+}
+
+abstract class CargoNdk extends DefaultTask {
+    @Input abstract Property<String> getAbi()
+    @Input abstract Property<Integer> getPlatform()
+    @Internal abstract DirectoryProperty getNdk()
+    @Internal abstract DirectoryProperty getCrate()
+    @OutputDirectory abstract DirectoryProperty getLibraries()
+    @Inject abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void build() {
+        execOperations.exec {
+            workingDir = crate
+            environment 'ANDROID_NDK_HOME', ndk.get().asFile.path
+            // Always optimised: a debug build of Bevy is too slow to judge on a phone.
+            commandLine 'cargo', 'ndk',
+                '--target', abi.get(),
+                '--platform', platform.get(),
+                '--output-dir', libraries.get().asFile.path,
+                'build', '--release', '--locked'
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def cargoNdk = tasks.register("cargoNdk${variant.name.capitalize()}", CargoNdk) {
+            it.abi = abi
+            platform = minApi
+            ndk = sdkComponents.ndkDirectory
+            crate = rootProject.layout.projectDirectory
+            // Cargo tracks the Rust sources, so only Cargo can tell whether they are up to date.
+            outputs.upToDateWhen { false }
+        }
+        variant.sources.jniLibs.addGeneratedSourceDirectory(cargoNdk) { it.libraries }
+    }
+}

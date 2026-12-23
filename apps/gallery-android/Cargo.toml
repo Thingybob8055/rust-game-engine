@@ -1,0 +1,18 @@
+[package]
+name = "gallery-android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bevy = { workspace = true, features = ["android-game-activity"] }
+gallery.workspace = true
+
+[lints]
+workspace = true

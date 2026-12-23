@@ -29,6 +29,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "wayland",
 ] }
 
+# Only the iOS shell uses it: apps built with the iOS 27 SDK must adopt scenes, and winit 0.30 does not.
+bevy_ios_app_delegate = "0.7.0"
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 
