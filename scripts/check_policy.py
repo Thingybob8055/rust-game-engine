@@ -33,8 +33,9 @@ BANNED_FEATURE = re.compile(r"^(?:bevy|wgpu)\w*(?:-\w+)* feature \"webgl\w*\"")
 BANNED_CRATE = re.compile(r"^bevy_pbr\b")
 
 # The gallery is the shared library plus the desktop and web shell, so only its `main.rs` is a shell.
+# Cargo has one manifest for both, so that may name what the shell needs.
 CFG_ALLOWED = re.compile(
-    r"^(?:crates/engine_platform/|third_party/|apps/(?!gallery/)|apps/gallery/src/main\.rs$)"
+    r"^(?:crates/engine_platform/|third_party/|apps/(?!gallery/)|apps/gallery/(?:src/main\.rs|Cargo\.toml)$)"
 )
 CFG_START = re.compile(r"\bcfg(?:_attr)?\s*!?\s*\(")
 PLATFORM_PREDICATE = re.compile(r"\btarget_\w+|\bunix\b|\bwindows\b")
