@@ -5,32 +5,32 @@ Read `docs/architecture.md` (the approved plan) and your package in `docs/work-b
 ## Scope
 
 - Work only in your own worktree and only in the crates or folders your package owns.
-- Need a change elsewhere? Ask the lead agent. Exception: whoever changes an `engine_platform` trait also fixes every implementer in the same commit.
+- Need a change elsewhere? Ask the lead agent.
 - Shared files (`Cargo.toml` at the root, the `engine` facade, the gallery page list): add lines only, never reorder.
 - `Cargo.lock` conflict: take the version from `main`, then let `cargo check` update it. Never merge it by hand.
 - No new dependency or version change without the project manager's approval. Versions live in `[workspace.dependencies]` only.
 
 ## Crate boundaries
 
-- Follow the arrows in the plan's workspace diagram. A crate may depend on anything reachable along the arrows, never upward or sideways.
-- `engine_render` and `engine_gpu` never depend on the ECS. ECS meets GPU only in `engine_extract`.
-- `winit` types stay inside `engine_winit` and hosts. `wgpu` types never appear in the `engine` facade.
-- Games depend on `engine` only. Their shells may also depend on `engine_host_*`.
-- `gltf`, `ctt` and `meshopt` are for `tools/` only.
+- The engine is full Bevy 0.20.1 plus our own renderer. Use Bevy's feature or an existing Bevy 0.20 plugin first. Add our own code only for a gap listed in the plan.
+- `engine_render` is a Bevy plugin on `bevy_render` and `bevy_core_pipeline`. `bevy_pbr` and the `webgl2` feature must never enter the build, for any target.
+- Read Bevy's own scene components (`Mesh3d`, `Camera3d`, `Transform`, lights). Only the material component is ours.
+- Follow the arrows in the plan's workspace diagram. Never depend upward or sideways.
+- Every feature must work within WebGPU's default limits. Anything beyond that is an optional faster path with the same image.
+- Do not fork or patch Bevy without the project manager's approval.
 
 ## Platform code and unsafe
 
-- `cfg(target_*)`, in Rust or in `Cargo.toml`, is allowed only in `engine_winit`, `engine_host_*`, app shells, and backend selection in `engine_gpu`. Everywhere else, ask the host's `caps()`.
-- `unsafe` is allowed only in `engine_winit`, `engine_host_*` and `engine_gpu`, each block with a `// SAFETY:` reason. App shells may use it only for the exported entry point attribute.
+- `cfg(target_*)`, in Rust or in `Cargo.toml`, is allowed only in `engine_platform` and app shells. The renderer asks the GPU what it supports instead.
+- `unsafe` is allowed only in `engine_platform`, each block with a `// SAFETY:` reason. App shells may use it only for the exported entry point attribute.
 - `third_party/` holds vendored code and is exempt. Change it only through a package that says so.
 
 ## No blocking
 
-- Never block a thread that also runs the event loop: no `block_on`, no `thread::sleep`, no blocking channel receive, no synchronous file or network access in engine or game crates. Tools and tests may block.
-- All engine I/O is async and uses keys, not paths.
+- Never block in engine or game code: no `block_on`, no `thread::sleep`, no blocking channel receive, no synchronous file or network access. Tools and tests may block.
+- Load through Bevy's asset server. Use Bevy's task pools, never `std::thread`.
 - Long jobs yield in slices, because the web build has one thread.
-- Use the clock from `engine_core`. `std::time::Instant` panics in the browser.
-- No `std::thread` in engine crates; use the `bevy_tasks` pools.
+- Use Bevy's clock. `std::time::Instant` panics in the browser.
 
 ## Errors
 
@@ -41,21 +41,21 @@ Read `docs/architecture.md` (the approved plan) and your package in `docs/work-b
 
 ## Checks before every commit
 
-Run all of these and fix what fails. After M0-02 lands, `cargo xtask check` runs them together.
+Run all of these and fix what fails. CI runs them again, with the other targets.
 
 1. `cargo fmt --all --check`
 2. `cargo clippy --workspace --all-targets -- -D warnings`
 3. `cargo test --workspace`
-4. `cargo check --target wasm32-unknown-unknown -p <gallery web shell>`
+4. `cargo check --target wasm32-unknown-unknown -p gallery`
 
-Do not silence a lint, delete a test or loosen a tolerance to get a pass. The machine has 4 cores shared by all agents: run one cargo command at a time.
+Do not silence a lint, delete a test or loosen a tolerance to get a pass. Run one cargo command at a time.
 
 ## Commits and branches
 
 - Branches are `cursor/<name>-0499`, all lowercase, cut from `main`.
 - One logical change per commit, with an imperative subject that starts with the package ID, for example `M1-03: Map touches to pointer events`.
-- Do not amend or force-push shared commits. Do not push until the lead agent says the remote is ready.
-- Only the project manager merges into `main`, after checks pass and the testing agent approves.
+- Push your branch and open a pull request into `main`. Do not amend or force-push shared commits.
+- Never merge your own pull request. The project manager approves merges after CI passes and the testing agent approves.
 
 ## Code style
 

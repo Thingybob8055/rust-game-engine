@@ -1,5 +1,7 @@
 # Work breakdown
 
+> **Being rewritten.** The user changed direction to full Bevy with a custom renderer. Follow the [plan](architecture.md) and [AGENTS.md](../AGENTS.md); the packages below describe the old design.
+
 This file turns the [architecture plan](architecture.md) into work packages. The project manager owns it. Rules for writing code are in [AGENTS.md](../AGENTS.md).
 
 ## How work flows
