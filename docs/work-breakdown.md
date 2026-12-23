@@ -357,6 +357,8 @@ Bevy facts were read in its source at tag v0.20.1.
 | D17 | The project is dual licensed, MIT or Apache-2.0. Every crate sets `license.workspace = true`. | It matches Bevy and most Rust crates. |
 | D18 | Normal maps are read by format: X from red and Y from green in BC5; X from alpha and Y from green in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
 | D19 | ASTC stays at 4x4 blocks until M2-T measures the download. M2-T also measures 6x6. | On the reference scene, 4x4 saves GPU memory but only 4% of the download. 6x6 cut the ASTC files by about 46%; its quality has not been judged. |
+| D20 | Tools with their own Bevy features stay out of the workspace build and test commands in CI, and get a step of their own. Clippy keeps `--workspace`. An app that uses `AssetMode::Processed` sets `use_asset_processor_override: Some(false)`. | A `--workspace` build gives the gallery the tools' features too. That can hide a missing one, or make the app process assets at start-up. |
+| D21 | `default_font` is turned on by the gallery, not in the workspace list. | Cargo features only add up, so a game could not turn it off. The font covers ASCII only, and games should choose their own. |
 
 ## Open checks
 
