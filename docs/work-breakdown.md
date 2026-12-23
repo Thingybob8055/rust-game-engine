@@ -370,6 +370,7 @@ Nothing here has passed. The testing agent removes a line only with evidence.
 | --- | --- |
 | Every CI check on Windows, macOS, web, simulator and emulator | M0-P1 and M0-P2 landing |
 | macOS build, tests and launch in CI on `main`, for M0 | A free GitHub Mac runner. The lead agent checks after every merge (D22) |
+| The triangle checked in CI on Linux and in Chrome, for M0-P1 | A follow-up pull request that wires in the harness from #4 |
 | Every row of the Windows table | Its package landing, then the user |
 | All checks on a real iPhone, Android phone, Mac, Linux machine with a GPU, and Safari | User's devices |
 | Installing on an iPhone, from M0 | User's Apple signing |
