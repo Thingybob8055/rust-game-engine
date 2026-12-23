@@ -64,14 +64,14 @@ The user can test on Windows now. Each row goes to the user after the named pack
 ## M0. Triangle everywhere
 
 ### M0-R1 Renderer plugin and first triangle
-- **Owner:** renderer. **Status:** active.
+- **Owner:** renderer. **Status:** landed.
 - **Owns:** `crates/engine_render`, `apps/gallery/src`.
 - **Depends on:** nothing.
 - **Deliverable:** `engine_render` as a Bevy plugin with its own pass in the camera's schedule, drawing a triangle that follows mouse or touch.
 - **Accept:**
-  - [ ] VM: on Linux and in Chrome, two screenshots with the pointer in different places show the triangle at each place.
-  - [ ] VM: `cargo tree` for the gallery shows no `bevy_pbr`, for Linux and for wasm32.
-  - [ ] VM: the gallery library has no `cfg(target_*)`.
+  - [x] VM: on Linux and in Chrome, two screenshots with the pointer in different places show the triangle at each place.
+  - [x] VM: `cargo tree` for the gallery shows no `bevy_pbr`, for Linux and for wasm32.
+  - [x] VM: the gallery library has no `cfg(target_*)`.
 - Proof: a video shows a triangle drawn by our own renderer plugin in a Bevy app following the pointer in a Linux desktop window, and a video shows the same triangle following the pointer in a WebGPU browser
 
 ### M0-P1 CI for desktop and web
