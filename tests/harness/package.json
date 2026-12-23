@@ -1,0 +1,9 @@
+{
+  "name": "gallery-harness",
+  "private": true,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "dependencies": { "playwright-core": "1.66.1" }
+}
