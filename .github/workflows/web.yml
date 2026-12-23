@@ -41,7 +41,7 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/trunk" trunk
           echo "$RUNNER_TEMP/trunk" >> "$GITHUB_PATH"
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       - name: Build the site
         working-directory: apps/gallery

@@ -46,7 +46,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libudev-dev libwayland-dev libx11-dev libxkbcommon-dev
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       - run: cargo fmt --all --check
 
@@ -79,7 +79,7 @@ jobs:
           cat "$RUNNER_TEMP/vulkan.txt"
           grep --quiet llvmpipe "$RUNNER_TEMP/vulkan.txt"
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       # `--workspace` in both steps keeps the feature set the same, so Bevy is built once.
       - run: cargo build --workspace --locked
@@ -106,7 +106,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       - run: cargo build --workspace --locked
       - run: cargo test --workspace --locked
@@ -130,7 +130,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       # The runner has no GPU, so tests that need one get WARP, the software device in Windows.
       - run: cargo build --workspace --locked
@@ -149,7 +149,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/rust
+      - uses: ./scripts/setup-rust
 
       - run: cargo build --release --package gallery --target "$TARGET" --locked
 
