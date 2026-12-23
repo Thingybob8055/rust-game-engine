@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*"]
+members = ["apps/*", "crates/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -12,6 +12,8 @@ publish = false
 
 [workspace.dependencies]
 gallery = { path = "apps/gallery" }
+engine = { path = "crates/engine" }
+engine_platform = { path = "crates/engine_platform" }
 
 # `bevy_pbr` and `webgl2` stay off: this engine has its own renderer and needs WebGPU.
 # `default_platform` is spelled out below because it includes `webgl2`.
@@ -27,6 +29,28 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "x11",
     "wayland",
 ] }
+
+# Same wgpu as `bevy_render`, for the check that runs before Bevy starts it.
+wgpu = { version = "30", default-features = false }
+thiserror = "2"
+
+# Native messages in `engine_platform`. All but `softbuffer` are already in Bevy's own tree.
+ab_glyph = "0.2"
+jni = "0.22"
+objc2 = "0.5"
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std"] }
+objc2-foundation = { version = "0.2", default-features = false, features = ["std"] }
+objc2-ui-kit = { version = "0.2", default-features = false, features = ["std"] }
+softbuffer = { version = "0.4.8", default-features = false, features = [
+    "x11",
+    "x11-dlopen",
+    "wayland",
+    "wayland-dlopen",
+] }
+wasm-bindgen-futures = "0.4"
+web-sys = "0.3"
+windows-sys = "0.61"
+winit = { version = "0.30", default-features = false, features = ["rwh_06"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
