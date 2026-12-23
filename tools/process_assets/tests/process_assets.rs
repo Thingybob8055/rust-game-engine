@@ -353,6 +353,26 @@ fn write_user_files(folder: &Path) -> Result<()> {
     write_texture(&folder.join("more/color.png"), 5)
 }
 
+/// Windows normally has no `ln`, or one that copies instead. The tests of links stop early there.
+fn can_make_links(folder: &Path) -> Result<bool> {
+    let probe = folder.join("probe");
+    fs::create_dir(folder.join("probe_target"))?;
+    let can_make_links = make_link("probe_target", &probe).is_ok();
+    if can_make_links {
+        fs::remove_file(probe)?;
+    } else {
+        eprintln!("skipped: cannot make links here");
+    }
+    Ok(can_make_links)
+}
+
+fn make_link(target: &str, link: impl AsRef<Path>) -> Result<()> {
+    let link = link.as_ref();
+    Command::new("ln").args(["-s", target]).arg(link).status()?;
+    ensure!(link.is_symlink(), "{} is not a link", link.display());
+    Ok(())
+}
+
 /// Reads everything below `root`: the content of files, and `None` for folders.
 fn snapshot(root: &Path) -> Result<BTreeMap<PathBuf, Option<Vec<u8>>>> {
     let mut entries = BTreeMap::new();
@@ -403,7 +423,6 @@ fn expect_refusal(
 const OVERLAP: &str =
     "overlap, so processing would delete source files; choose an output folder where";
 const NOT_OURS: &str = "choose another output folder, or delete it if it comes from an older";
-#[cfg(unix)]
 const LINK: &str = "remove the link or choose another output folder";
 
 #[test]
@@ -461,14 +480,14 @@ fn refuses_logs_that_it_did_not_make() -> Result<()> {
     Ok(())
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_links_to_the_source() -> Result<()> {
-    use std::os::unix::fs::symlink;
-
     let root = empty_folder("links_to_source")?;
+    if !can_make_links(&root)? {
+        return Ok(());
+    }
     write_user_files(&root.join("real/bc"))?;
-    symlink("real", root.join("link"))?;
+    make_link("real", root.join("link"))?;
     expect_refusal(&root, "real/bc", "link", "real/bc", OVERLAP)?;
     expect_refusal(&root, "link/bc", "real", "real/bc", OVERLAP)?;
     expect_refusal(&root, "real/bc", "new/../link/new/..", "real/bc", OVERLAP)?;
@@ -477,38 +496,38 @@ fn refuses_links_to_the_source() -> Result<()> {
     for set in ["bc", "astc"] {
         let output = format!("linked_{set}");
         fs::create_dir_all(root.join(&output))?;
-        symlink("../real/bc", root.join(&output).join(set))?;
+        make_link("../real/bc", root.join(&output).join(set))?;
         expect_refusal(&root, "real/bc", &output, set, OVERLAP)?;
     }
     Ok(())
 }
 
-#[cfg(unix)]
 #[test]
 fn refuses_links_to_other_folders() -> Result<()> {
-    use std::os::unix::fs::symlink;
-
     let project = Project::new("links_to_others")?;
     let root = &project.root;
+    if !can_make_links(root)? {
+        return Ok(());
+    }
     write_user_files(&root.join("user"))?;
     fs::create_dir_all(root.join("empty"))?;
 
     fs::create_dir_all(root.join("new_output"))?;
-    symlink("../empty", root.join("new_output/astc"))?;
+    make_link("../empty", root.join("new_output/astc"))?;
     expect_refusal(root, "source", "new_output", "new_output/astc", LINK)?;
 
     project.process()?;
     fs::rename(root.join("output/astc"), root.join("old_astc"))?;
-    symlink("../user", root.join("output/astc"))?;
+    make_link("../user", root.join("output/astc"))?;
     expect_refusal(root, "source", "output", "output/astc", LINK)?;
 
     fs::remove_file(root.join("output/astc"))?;
-    symlink("../../user", root.join("output/bc/user"))?;
+    make_link("../../user", root.join("output/bc/user"))?;
     expect_refusal(root, "source", "output", "output/bc/user", LINK)?;
 
     fs::remove_file(root.join("output/bc/user"))?;
     fs::remove_file(root.join("output/bc.log"))?;
-    symlink("../user/notes.txt", root.join("output/bc.log"))?;
+    make_link("../user/notes.txt", root.join("output/bc.log"))?;
     expect_refusal(root, "source", "output", "output/bc.log", LINK)
 }
 
