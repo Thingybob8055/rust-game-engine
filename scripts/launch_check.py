@@ -2,7 +2,8 @@
 """Starts a desktop build, watches it for 10 seconds and takes a screenshot of its window.
 
 Fails if the program exits early, logs a panic, a GPU error or any other error, never reports
-a GPU, or shows a window with nothing in it.
+a GPU, or shows a window with nothing in it. With `--triangle`, the window has to show the
+gallery's triangle.
 
 Linux needs `xdotool` and ImageMagick, and an X server such as Xvfb. Windows and macOS need nothing.
 """
@@ -143,7 +144,7 @@ def capture_windows(pid, path):
 CAPTURE = {"linux": capture_linux, "darwin": capture_macos, "win32": capture_windows}
 
 
-def watch(process, log_path, screenshot_path):
+def watch(process, log_path, screenshot_path, triangle):
     """Yields each problem found while the program runs."""
 
     def exited():
@@ -168,10 +169,10 @@ def watch(process, log_path, screenshot_path):
 
     try:
         CAPTURE[sys.platform](process.pid, screenshot_path)
-        problem, summary = screenshot.describe(screenshot_path)
+        problem, summary = screenshot.describe(screenshot_path, triangle=triangle)
         print(f"Screenshot: {summary}")
         if problem:
-            yield f"the window has nothing in it: {problem}"
+            yield f"wrong picture in the window: {problem}"
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
         yield f"no usable screenshot: {error}"
 
@@ -183,6 +184,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("program", type=Path)
     parser.add_argument("--output", type=Path, required=True, help="folder for gallery.log and gallery.png")
+    parser.add_argument("--triangle", action="store_true", help="fail unless the triangle is visible")
     arguments = parser.parse_args()
     program = arguments.program.resolve(strict=True)
     output = arguments.output.resolve()
@@ -199,7 +201,7 @@ def main():
             env={**os.environ, "NO_COLOR": "1", "RUST_BACKTRACE": "1"},
         )
         try:
-            problems = list(watch(process, log_path, screenshot_path))
+            problems = list(watch(process, log_path, screenshot_path, arguments.triangle))
         finally:
             process.kill()
             process.wait()

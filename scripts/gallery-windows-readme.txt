@@ -11,7 +11,7 @@ Two windows open: the gallery, and a black console window with the log.
 Closing either one stops the program.
 
 WHAT TO CHECK
-- The gallery window is filled with dark blue. Newer builds also draw a triangle on it.
+- The gallery window is dark blue, with a red, green and blue triangle that follows the mouse.
 - It stays open, and resizing or minimizing it does not crash it.
 - The log has no line with ERROR or "panicked".
 

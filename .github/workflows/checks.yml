@@ -112,7 +112,7 @@ jobs:
       - run: cargo test --workspace --locked
 
       - name: Launch the gallery
-        run: python3 scripts/launch_check.py target/debug/gallery --output launch
+        run: python3 scripts/launch_check.py target/debug/gallery --output launch --triangle
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -171,7 +171,7 @@ jobs:
           retention-days: 30
 
       - name: Launch the gallery from the download
-        run: python scripts/launch_check.py download/gallery.exe --output launch
+        run: python scripts/launch_check.py download/gallery.exe --output launch --triangle
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

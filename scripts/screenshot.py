@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decides whether a PNG screenshot shows something the engine drew.
+"""Decides whether a PNG screenshot shows something the engine drew, and whether that is the triangle.
 
 It uses only the standard library, so CI installs no image packages on any runner.
 """
@@ -14,6 +14,12 @@ from pathlib import Path
 # A clear colour such as #0d121f is dark, so "black" has to be narrow.
 TOLERANCE = 6
 FLAT = 0.999
+
+# The triangle's corners are red, green and blue. Tone mapping and the display's colour profile shift
+# the exact shades, so a pixel counts for a corner when that channel leads both others by this much.
+LEAD = 40
+# Each corner's colour covers about 0.2% of a 16:9 window, and more of a squarer one.
+SMALLEST_CORNER = 0.0005
 
 
 def read_png(path):
@@ -81,12 +87,33 @@ def parse_colour(text):
     return tuple(bytes.fromhex(text.removeprefix("#")))
 
 
-def describe(path, backdrop=None):
+def triangle_problem(rows):
+    """Returns None if red is above green and blue, with green on the left and blue on the right."""
+    corners = {"red": [], "green": [], "blue": []}
+    for y, row in enumerate(rows):
+        for x, pixel in enumerate(row):
+            _, middle, high = sorted(pixel)
+            if high - middle >= LEAD:
+                corners[("red", "green", "blue")[pixel.index(high)]].append((x, y))
+    needed = SMALLEST_CORNER * len(rows) * len(rows[0])
+    missing = [name for name, found in corners.items() if len(found) < needed]
+    if missing:
+        return f"the triangle is not visible, it has no {' or '.join(missing)} corner"
+    (red_x, red_y), (green_x, green_y), (blue_x, blue_y) = (
+        [sum(axis) / len(found) for axis in zip(*found)] for found in corners.values()
+    )
+    if not (red_y < min(green_y, blue_y) and green_x < red_x < blue_x):
+        return "there is red, green and blue, but not where the triangle's corners belong"
+    return None
+
+
+def describe(path, backdrop=None, triangle=False):
     """Returns (problem or None, summary) for the middle 80% of the image, which leaves out title bars."""
     width, height, rows = read_png(path)
+    rows = [row[width // 10 : width - width // 10] for row in rows[height // 10 : height - height // 10]]
     counts = Counter()
-    for row in rows[height // 10 : height - height // 10]:
-        counts.update(row[width // 10 : width - width // 10])
+    for row in rows:
+        counts.update(row)
     total = sum(counts.values())
     if not total:
         return "the image is empty", f"{width}x{height}"
@@ -102,7 +129,7 @@ def describe(path, backdrop=None):
         )
         if near / total >= FLAT:
             return f"it shows only {name}", summary
-    return None, summary
+    return triangle_problem(rows) if triangle else None, summary
 
 
 def main():
