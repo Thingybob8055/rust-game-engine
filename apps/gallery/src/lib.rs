@@ -6,18 +6,20 @@ use bevy::prelude::*;
 use engine_render::EngineRenderPlugin;
 
 #[bevy_main]
-pub fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "Engine gallery".into(),
-                canvas: Some("#gallery".into()),
-                fit_canvas_to_parent: true,
+pub fn main() -> AppExit {
+    engine::start(|engine_plugins| {
+        App::new()
+            .add_plugins(engine_plugins.set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Engine gallery".into(),
+                    canvas: Some("#gallery".into()),
+                    fit_canvas_to_parent: true,
+                    ..default()
+                }),
                 ..default()
-            }),
-            ..default()
-        }))
-        .add_plugins((EngineRenderPlugin, triangle::plugin))
-        .insert_resource(ClearColor(Color::srgb(0.05, 0.07, 0.12)))
-        .run();
+            }))
+            .add_plugins((EngineRenderPlugin, triangle::plugin))
+            .insert_resource(ClearColor(Color::srgb(0.05, 0.07, 0.12)))
+            .run()
+    })
 }

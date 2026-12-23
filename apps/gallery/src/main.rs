@@ -1,3 +1,3 @@
-fn main() {
-    gallery::main();
+fn main() -> bevy::app::AppExit {
+    gallery::main()
 }
