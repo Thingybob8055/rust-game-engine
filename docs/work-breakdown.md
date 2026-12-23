@@ -355,7 +355,7 @@ Bevy facts were read in its source at tag v0.20.1.
 | D15 | Tools that need extra Bevy features enable them in their own `Cargo.toml`. CI checks for `bevy_pbr` and `webgl2` per app, not only for the whole workspace. | Cargo merges features of packages built together, which can hide or cause a leak. |
 | D16 | The sample game is a third game, after M7, separate from the M4 and M5 games. | The user asked for it after the engine is built; the other two are exit criteria of their milestones. |
 | D17 | The project is dual licensed, MIT or Apache-2.0. Every crate sets `license.workspace = true`. | It matches Bevy and most Rust crates. |
-| D18 | Normal maps are read by format: X and Y from red and green in BC5, from green and alpha in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
+| D18 | Normal maps are read by format: X from red and Y from green in BC5; X from alpha and Y from green in ASTC. The shader computes Z. M3-R1 implements it. | Bevy's texture compressor writes the two formats that way. |
 | D19 | ASTC stays at 4x4 blocks until M2-T measures the download. M2-T also measures 6x6. | On the reference scene, 4x4 saves GPU memory but only 4% of the download. 6x6 cut the ASTC files by about 46%; its quality has not been judged. |
 
 ## Open checks
