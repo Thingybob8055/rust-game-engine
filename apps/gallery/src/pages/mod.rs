@@ -1,5 +1,6 @@
 //! One file per page. A page is a plugin that spawns its own camera and scene.
 
+mod scene;
 mod triangle;
 
 use bevy::prelude::*;
@@ -11,6 +12,7 @@ type Page = (&'static str, fn(&mut App));
 const PAGES: &[Page] = &[
     // Opens when no name is given.
     ("triangle", triangle::plugin),
+    ("scene", scene::plugin),
 ];
 
 /// Adds the page called `name`. An unknown name opens the first page and logs the names that exist.
