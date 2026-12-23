@@ -1,0 +1,19 @@
+[package]
+name = "engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Makes the GPU check fail, to test the message for players on a machine that has a GPU.
+force-no-gpu = ["engine_platform/force-no-gpu"]
+
+[dependencies]
+bevy.workspace = true
+engine_platform.workspace = true
+
+[lints]
+workspace = true

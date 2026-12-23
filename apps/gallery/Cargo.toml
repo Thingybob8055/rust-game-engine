@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 bevy.workspace = true
+engine.workspace = true
 engine_render.workspace = true
 
 [lints]
