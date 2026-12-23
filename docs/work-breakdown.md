@@ -202,7 +202,7 @@ The user can test on Windows now. Each row goes to the user after the named pack
   - [ ] VM: in Chrome, the triangle and scene pages match the build without `wasm-opt` within tolerance, with no console errors.
   - [ ] CI: the web job passes, and its web file is about the same size as the optimized one built on the VM.
   - [ ] VM: a planted `cfg(target_os)` in `src/lib.rs` of a new app and of a new game fails the policy check. The same line in `src/main.rs` passes.
-- Proof: screenshots show the glTF scene looking the same in a WebGPU browser before and after, and a saved run shows that browser's network log listing a smaller web file than before
+- Proof: a saved run of the gallery in a WebGPU browser shows its network log listing a smaller web file than before the change, both as transferred and once unpacked
 
 ### M2-T Milestone check and budgets
 - **Owner:** testing. **Depends on:** all of M2, M1-T.
