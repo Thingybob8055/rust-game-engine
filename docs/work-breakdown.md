@@ -35,7 +35,7 @@ This file turns the [architecture plan](architecture.md) into work packages. The
 | --- | --- | --- |
 | M0 Triangle everywhere | M0-R1, M0-P1, M0-P2, M0-T1, M0-T | All but M0-T |
 | M1 Life cycle and input | M1-P1, M1-P2, M1-T | M1-P1 with all of M0 |
-| M2 Content | M2-R1, M2-R2, M2-C1, M2-C2, M2-T | M2-C1 at any time; M2-R1 with M1; M2-C2 with M2-R2 |
+| M2 Content | M2-R1, M2-R2, M2-C1, M2-C2, M2-P1, M2-T | M2-C1 at any time; M2-R1 with M1; M2-C2 and M2-P1 with M2-R2 |
 | M3 Renderer | M3-R1 to M3-R4, M3-T1, M3-T | M3-T1 with any; the rest in order |
 | M4 Playable 3D | M4-G1 to M4-G4, M4-R1, M4-P1, M4-T | M4-G1, M4-G2, M4-G3 and M4-P1 with M2 and M3 |
 | M5 2D, UI and shipping | M5-P1, M5-P2, M5-G1, M5-P3, M5-T | M5-P1 with M5-P2 |
@@ -192,6 +192,18 @@ The user can test on Windows now. Each row goes to the user after the named pack
   - [ ] USER: a texture edit reaches a real phone and its browser within 3 seconds over Wi-Fi.
 - Proof: a video shows a texture file being edited and the running gallery in a WebGPU browser changing within 3 seconds, without a reload of the page
 
+### M2-P1 Smaller web build
+- **Owner:** platform.
+- **Owns:** `apps/gallery/index.html`, new `apps/gallery/Trunk.toml`, `.github/workflows/web.yml`, `scripts/check_policy.py`, the web lines of `README.md`.
+- **Depends on:** M0-P1 and the follow-up that wires in the harness, M2-R1.
+- **Deliverable:** `wasm-opt` turned on for release web builds, with its version pinned in `Trunk.toml`. CI builds with `trunk build --release`, because Trunk skips `wasm-opt` without it, and checks the `wasm-opt` download by hash. In a separate commit, the `cfg` check covers the library code of every app and game: only `src/main.rs`, `Cargo.toml` and the separate iOS and Android shell folders may use `cfg(target_*)`.
+- **Accept:**
+  - [ ] VM: built from the same commit with and without this change, the web file is smaller both uncompressed and compressed. All four sizes are in the pull request.
+  - [ ] VM: in Chrome, the triangle and scene pages match the build without `wasm-opt` within tolerance, with no console errors.
+  - [ ] CI: the web job passes, and its web file is about the same size as the optimized one built on the VM.
+  - [ ] VM: a planted `cfg(target_os)` in `src/lib.rs` of a new app and of a new game fails the policy check. The same line in `src/main.rs` passes.
+- Proof: screenshots show the glTF scene looking the same in a WebGPU browser before and after, and a saved run shows that browser's network log listing a smaller web file than before
+
 ### M2-T Milestone check and budgets
 - **Owner:** testing. **Depends on:** all of M2, M1-T.
 - **Deliverable:** results for M2's exit criterion, plus the measured web download size and peak memory. The project manager sets the budgets from these numbers and records them in Decisions.
@@ -246,7 +258,7 @@ M3-R1 to M3-R4 all edit `engine_render`, so they run in order.
 | M4-G3 | gameplay | `crates/engine/src/touch_controls`, its gallery page | M1-P2 | On-screen stick and buttons, on Bevy UI | VM: two injected touches in Chrome move the stick and press a button together |
 | M4-P1 | platform | `crates/engine_platform/src/gamepad`, the Android activity | M1-P2 | Gamepad shims for iOS and Android that send Bevy's gamepad events | CI: injected events in the emulator. USER: a real gamepad on both phones |
 | M4-R1 | renderer | `crates/engine_render`, its gallery page | M3-R3 | GPU skinning for Bevy animation, including shadows | VM and CI: golden images of fixed poses |
-| M4-G4 | gameplay | `apps/third_person` | M4-G1 to M4-G3, M4-P1, M4-R1, M3-R4 | A small third-person game with an ending | VM: a scripted run finishes it on Linux and in Chrome. CI: on all six. USER: finished by touch, keyboard and gamepad |
+| M4-G4 | gameplay | `apps/third_person` | M4-G1 to M4-G3, M4-P1, M4-R1, M3-R4, M2-P1 | A small third-person game with an ending | VM: a scripted run finishes it on Linux and in Chrome. CI: on all six. USER: finished by touch, keyboard and gamepad |
 | M4-T | testing | reports | all of M4, M3-T | Exit check | Every part of the exit criterion has a result or an open entry |
 
 - **M4-G1** Proof: saved runs of the gallery's physics page on Linux and in a WebGPU browser end with the same printed state hash after 3,600 steps
