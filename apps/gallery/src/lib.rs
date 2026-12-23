@@ -1,6 +1,9 @@
 //! Shows every engine feature. The same library runs on all six targets.
 
+mod triangle;
+
 use bevy::prelude::*;
+use engine_render::EngineRenderPlugin;
 
 #[bevy_main]
 pub fn main() {
@@ -14,9 +17,7 @@ pub fn main() {
             }),
             ..default()
         }))
+        .add_plugins((EngineRenderPlugin, triangle::plugin))
         .insert_resource(ClearColor(Color::srgb(0.05, 0.07, 0.12)))
-        .add_systems(Startup, |mut commands: Commands| {
-            commands.spawn(Camera3d::default());
-        })
         .run();
 }
