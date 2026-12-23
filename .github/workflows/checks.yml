@@ -159,6 +159,7 @@ jobs:
         run: |
           mkdir download
           cp "target/$TARGET/release/gallery.exe" download/
+          cp -r apps/gallery/assets download/
           sed "s/@COMMIT@/$COMMIT/" scripts/gallery-windows-readme.txt > download/README.txt
           python scripts/check_windows_exe.py download/gallery.exe
 

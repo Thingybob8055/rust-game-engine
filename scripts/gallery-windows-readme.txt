@@ -15,6 +15,11 @@ WHAT TO CHECK
 - It stays open, and resizing or minimizing it does not crash it.
 - The log has no line with ERROR or "panicked".
 
+TO SEE THE 3D SCENE
+1. Open the folder, type cmd in the address bar and press Enter.
+2. Run this command:  gallery.exe scene
+Keep the assets folder next to gallery.exe, because the scene is loaded from it.
+
 HOW TO REPORT YOUR GPU
 1. In the log, find the line that contains "AdapterInfo". It looks like this:
    AdapterInfo { name: "NVIDIA GeForce RTX 3060", ... backend: Vulkan, ... }
