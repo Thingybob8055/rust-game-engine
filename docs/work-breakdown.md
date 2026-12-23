@@ -7,7 +7,7 @@ This file turns the [architecture plan](architecture.md) into work packages. The
 1. The lead agent starts one agent per package, on a branch named `cursor/<name>-0499`. Independent packages each get their own cloud machine.
 2. The author runs the checks in AGENTS.md, opens a pull request into `main`, and puts the package's proof in it.
 3. The testing agent checks the acceptance test at the pull request's head commit, without relying on the author's report. It never edits engine code. A new commit needs a new approval.
-4. The lead agent merges once CI is green, the testing agent has approved the head commit, and the project manager has approved.
+4. The lead agent merges once CI is green (except as in [D22](#decisions)), the testing agent has approved the head commit, and the project manager has approved.
 
 **Where a test can be checked**
 
@@ -359,6 +359,8 @@ Bevy facts were read in its source at tag v0.20.1.
 | D19 | ASTC stays at 4x4 blocks until M2-T measures the download. M2-T also measures 6x6. | On the reference scene, 4x4 saves GPU memory but only 4% of the download. 6x6 cut the ASTC files by about 46%; its quality has not been judged. |
 | D20 | Tools with their own Bevy features stay out of the workspace build and test commands in CI, and get a step of their own. Clippy keeps `--workspace`. An app that uses `AssetMode::Processed` sets `use_asset_processor_override: Some(false)`. | A `--workspace` build gives the gallery the tools' features too. That can hide a missing one, or make the app process assets at start-up. |
 | D21 | `default_font` is turned on by the gallery, not in the workspace list. | Cargo features only add up, so a game could not turn it off. The font covers ASCII only, and games should choose their own. |
+| D22 | A pull request may merge without its macOS job if every other check is green and that job got no runner: GitHub ended it with no runner and no steps, or it queued for 30 minutes on the head commit. A job that starts and fails still blocks. This does not cover iOS jobs, or pull requests that change macOS or iOS code; #2 is covered. The lead agent checks the macOS job on `main` after every merge. If it fails, the fix merges before anything else. After three merges in a row without a pass, no more code merges until it passes. | GitHub is short of Mac runners ([issue 15291](https://github.com/actions/runner-images/issues/15291)). A missing runner says nothing about our code, but the gap must stay small. M0 is not met until the job has passed on `main`. |
+| D23 | `engine_platform` may use `wgpu`, `winit` and system crates directly, in the versions Bevy uses. Its Linux message carries its own font file and does not turn on `default_font`. | The GPU check runs before Bevy starts. Turning the font on for Linux only would hide missing fonts on the other targets. |
 
 ## Open checks
 
@@ -367,6 +369,7 @@ Nothing here has passed. The testing agent removes a line only with evidence.
 | Check | Blocked by |
 | --- | --- |
 | Every CI check on Windows, macOS, web, simulator and emulator | M0-P1 and M0-P2 landing |
+| macOS build, tests and launch in CI on `main`, for M0 | A free GitHub Mac runner. The lead agent checks after every merge (D22) |
 | Every row of the Windows table | Its package landing, then the user |
 | All checks on a real iPhone, Android phone, Mac, Linux machine with a GPU, and Safari | User's devices |
 | Installing on an iPhone, from M0 | User's Apple signing |
