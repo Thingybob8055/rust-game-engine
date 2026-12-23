@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { checksFor } from "./checks.mjs";
+import { CHECKS } from "./checks.mjs";
 import { decodePng } from "./image.mjs";
 import { startLinux } from "./linux.mjs";
 
@@ -13,7 +13,6 @@ const REPO = resolve(HARNESS, "../..");
 const SIZE = { width: 960, height: 600 };
 const USAGE = `Usage: node tests/harness/run.mjs <linux|chrome> [options]
 
-  --page <name>     open this gallery page (default: the gallery's own first page)
   --gallery <path>  test this program (linux) or this built site (chrome) instead of building one
   --out <folder>    where screenshots and logs go (default: target/harness/<linux|chrome>)
 
@@ -27,7 +26,6 @@ function readOptions() {
     parsed = parseArgs({
       allowPositionals: true,
       options: {
-        page: { type: "string" },
         gallery: { type: "string" },
         out: { type: "string" },
         help: { type: "boolean", short: "h" },
@@ -70,13 +68,12 @@ function buildSite() {
   return join(REPO, "apps/gallery/dist");
 }
 
-async function prepare({ target, page, gallery }) {
+async function prepare({ target, gallery }) {
   if (gallery && !existsSync(gallery)) throw new SetupError(`there is no gallery at ${gallery}`);
   if (target === "linux") {
     requireTools(["xdotool", "import", "convert"]);
     const binary = gallery ? resolve(gallery) : buildLinux();
-    const args = page ? [page] : [];
-    return (options) => startLinux({ binary, args, ...options });
+    return (options) => startLinux({ binary, ...options });
   }
   requireTools(["google-chrome", "convert"]);
   const lock = join(HARNESS, "package-lock.json");
@@ -87,8 +84,7 @@ async function prepare({ target, page, gallery }) {
   }
   const { startChrome } = await import("./chrome.mjs");
   const site = gallery ? resolve(gallery) : buildSite();
-  const query = page ? `?page=${encodeURIComponent(page)}` : "";
-  return (options) => startChrome({ site, query, ...options });
+  return (options) => startChrome({ site, ...options });
 }
 
 async function runCheck(check, start, out) {
@@ -129,11 +125,10 @@ async function main() {
   const out = resolve(options.out ?? join(REPO, "target/harness", options.target));
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const checks = checksFor(options.page);
   const start = await prepare(options);
 
   let failed = 0;
-  for (const check of checks) {
+  for (const check of CHECKS) {
     try {
       await runCheck(check, start, out);
       console.log(`PASS ${options.target}: ${check.name}`);
@@ -142,7 +137,7 @@ async function main() {
       console.log(`FAIL ${options.target}: ${check.name}\n     ${error.message.replaceAll("\n", "\n     ")}`);
     }
   }
-  console.log(`${checks.length - failed} of ${checks.length} checks passed. Screenshots and logs: ${out}`);
+  console.log(`${CHECKS.length - failed} of ${CHECKS.length} checks passed. Screenshots and logs: ${out}`);
   return failed === 0 ? 0 : 1;
 }
 

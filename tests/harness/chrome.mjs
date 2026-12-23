@@ -17,7 +17,7 @@ const SOFTWARE_WEBGPU = [
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
 
 /** Serves the built gallery and opens it in Chrome, with software WebGPU. */
-export async function startChrome({ site, query, size, logPath }) {
+export async function startChrome({ site, size, logPath }) {
   const server = await serve(site);
   const log = createWriteStream(logPath);
   let browser;
@@ -49,7 +49,7 @@ export async function startChrome({ site, query, size, logPath }) {
     });
     page.on("crash", () => problems.push(note("crash", "the browser tab crashed")));
 
-    await page.goto(`http://127.0.0.1:${server.address().port}/${query}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
     // The page has the same colour as the gallery's background. Paint it differently, so that
     // a canvas that draws nothing cannot be mistaken for an empty scene.
     await page.addStyleTag({ content: "html, body { background: rgb(255, 0, 255) !important; }" });

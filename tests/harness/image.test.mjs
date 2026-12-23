@@ -9,7 +9,7 @@ const draw = (...shapes) => decodePng(execFileSync("convert", [
   "-size", "300x200", "xc:rgb(13,18,31)", "-fill", "orange", ...shapes.flatMap((shape) => ["-draw", shape]), "png:-",
 ]));
 const TRIANGLE = "polygon 100,60 140,130 60,130";
-const POINT = { x: 100, y: 100 };
+const POINT = { x: 100, y: 106.7 };
 
 test("decodes pixels and finds the background colour", () => {
   const image = draw(TRIANGLE);
@@ -26,7 +26,7 @@ test("rejects everything else", () => {
   const rejects = (image, reason, point = POINT) => assert.match(whyNotTriangleAt(image, point) ?? "accepted", reason);
   rejects(draw(), /only the background/);
   rejects(draw(TRIANGLE), /not at \(220, 100\)/, { x: 220, y: 100 });
-  rejects(draw("rectangle 60,60 140,130"), /not a triangle/);
+  rejects(draw("rectangle 60,60 140,130"), /not a triangle/, { x: 100, y: 95 });
   rejects(draw(TRIANGLE, "rectangle 250,10 280,30"), /not at|too large|not a triangle/);
   rejects(draw("polygon 100,95 105,105 95,105"), /too small/);
 });

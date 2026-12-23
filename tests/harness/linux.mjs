@@ -13,7 +13,7 @@ const SOFTWARE_VULKAN = "/usr/share/vulkan/icd.d/lvp_icd.json";
 const WINDOW_TITLE = "^Engine gallery$";
 
 /** Starts the gallery in its own X server, with software Vulkan. */
-export async function startLinux({ binary, args, size, touch, logPath }) {
+export async function startLinux({ binary, size, touch, logPath }) {
   if (!existsSync(SOFTWARE_VULKAN)) {
     throw new Error(`no software Vulkan at ${SOFTWARE_VULKAN}: install mesa-vulkan-drivers`);
   }
@@ -35,7 +35,7 @@ export async function startLinux({ binary, args, size, touch, logPath }) {
     }
 
     const log = createWriteStream(logPath);
-    const gallery = spawn(binary, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+    const gallery = spawn(binary, [], { env, stdio: ["ignore", "pipe", "pipe"] });
     const problems = [];
     let stopping = false;
     for (const stream of [gallery.stdout, gallery.stderr]) {

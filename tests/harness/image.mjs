@@ -58,11 +58,11 @@ export function regionDifference(a, b, region, tolerance = 8) {
 }
 
 /**
- * Bounds, centre and pixel count of everything that is not the background colour,
+ * Bounds, centre of mass and pixel count of everything that is not the background colour,
  * or `null` if the image is only background.
  */
 export function findShape(image, background, tolerance = 12) {
-  let left = Infinity, top = Infinity, right = -1, bottom = -1, pixels = 0;
+  let left = Infinity, top = Infinity, right = -1, bottom = -1, pixels = 0, sumX = 0, sumY = 0;
   for (let y = 0; y < image.height; y++) {
     for (let x = 0; x < image.width; x++) {
       const at = (y * image.width + x) * 4;
@@ -73,6 +73,8 @@ export function findShape(image, background, tolerance = 12) {
       );
       if (distance <= tolerance) continue;
       pixels++;
+      sumX += x + 0.5;
+      sumY += y + 0.5;
       left = Math.min(left, x);
       right = Math.max(right, x);
       top = Math.min(top, y);
@@ -84,7 +86,7 @@ export function findShape(image, background, tolerance = 12) {
   const height = bottom - top + 1;
   return {
     x: left, y: top, width, height, pixels,
-    center: { x: left + width / 2, y: top + height / 2 },
+    center: { x: sumX / pixels, y: sumY / pixels },
     fill: pixels / (width * height),
   };
 }

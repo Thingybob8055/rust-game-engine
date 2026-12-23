@@ -25,19 +25,18 @@ function whyNotDrawn(image) {
   return null;
 }
 
-/** Says why the image is not one triangle on a plain background at `point`, or `null` if it is. */
+/** Says why the image is not one triangle, centred at `point`, on a plain background, or `null` if it is. */
 export function whyNotTriangleAt(image, point) {
   const undrawn = whyNotDrawn(image);
   if (undrawn) return undrawn;
   const shape = findShape(image, mainColor(image).color);
   if (!shape) return `only the background colour, rgb(${mainColor(image).color})`;
   const seen = `a ${shape.width}x${shape.height} shape centred at `
-    + `(${shape.center.x}, ${shape.center.y}) that fills ${Math.round(shape.fill * 100)}% of its bounds`;
-  const reach = 0.3 * Math.max(shape.width, shape.height);
+    + `(${shape.center.x.toFixed(1)}, ${shape.center.y.toFixed(1)}) that fills ${Math.round(shape.fill * 100)}% of its bounds`;
   const offset = Math.hypot(shape.center.x - point.x, shape.center.y - point.y);
   if (shape.width < 20 || shape.height < 20) return `${seen}, too small`;
   if (shape.width > image.width / 2 || shape.height > image.height / 2) return `${seen}, too large`;
-  if (offset > reach) return `${seen}, not at (${point.x}, ${point.y})`;
+  if (offset > 3) return `${seen}, not at (${point.x}, ${point.y})`;
   // A triangle with one side along its bounds covers half of them; a rectangle covers all.
   if (shape.fill < 0.4 || shape.fill > 0.6) return `${seen}, not a triangle`;
   return null;
@@ -60,31 +59,19 @@ async function triangleFollows(app, moveTo) {
   }
 }
 
-const opens = {
-  name: "opens",
-  run: (app) => lookUntil(app, "the gallery draws its first frame", whyNotDrawn),
-};
-
-const PAGES = {
-  triangle: [
-    opens,
-    { name: "triangle follows the mouse", run: (app) => triangleFollows(app, app.mouse.move) },
-    {
-      name: "triangle follows a finger",
-      touch: true,
-      async run(app) {
-        let down = false;
-        await triangleFollows(app, async (point) => {
-          await (down ? app.touch.move(1, point) : app.touch.down(1, point));
-          down = true;
-        });
-        await app.touch.up(1);
-      },
+export const CHECKS = [
+  { name: "opens", run: (app) => lookUntil(app, "the gallery draws its first frame", whyNotDrawn) },
+  { name: "triangle follows the mouse", run: (app) => triangleFollows(app, app.mouse.move) },
+  {
+    name: "triangle follows a finger",
+    touch: true,
+    async run(app) {
+      let down = false;
+      await triangleFollows(app, async (point) => {
+        await (down ? app.touch.move(1, point) : app.touch.down(1, point));
+        down = true;
+      });
+      await app.touch.up(1);
     },
-  ],
-};
-
-/** The checks for a page. A page without its own checks only has to open. */
-export function checksFor(page) {
-  return PAGES[page] ?? [opens];
-}
+  },
+];

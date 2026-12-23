@@ -3,8 +3,8 @@
 Starts the gallery, sends real mouse, touch and key input, and checks what it draws. It needs no GPU.
 
 ```sh
-node tests/harness/run.mjs linux  --page triangle
-node tests/harness/run.mjs chrome --page triangle
+node tests/harness/run.mjs linux
+node tests/harness/run.mjs chrome
 ```
 
 Each command builds the gallery first. To test one that is already built, pass `--gallery` with the program (Linux) or the built site's folder (Chrome). `--help` lists every option.
@@ -37,7 +37,7 @@ The first Chrome run installs Playwright, at the version in `package-lock.json`.
 
 - **Linux:** each check gets its own Xvfb server and the software Vulkan driver, so nothing appears on your desktop. `xdotool` sends mouse and keys. Xvfb has no touch device, so touch checks run in Xorg with no screen, using its `inputtest` driver.
 - **Chrome:** headless, with the software WebGPU flags from `AGENTS.md`.
-- **Checks** are in `checks.mjs`, listed by page. Add a page's checks there.
+- **Checks** are in `checks.mjs`. The gallery has one screen today; choosing a page waits for the page list in M2-R1.
 
 Run the tests of the image comparison itself with `node --test tests/harness/image.test.mjs`.
 
