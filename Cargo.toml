@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["apps/*", "crates/*"]
+members = ["apps/*", "crates/*", "tools/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 gallery = { path = "apps/gallery" }
+anyhow = "1"
 engine_render = { path = "crates/engine_render" }
 
 # `bevy_pbr` and `webgl2` stay off: this engine has its own renderer and needs WebGPU.
