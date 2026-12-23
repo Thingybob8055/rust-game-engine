@@ -388,7 +388,7 @@ If the game needs an engine change, the sample game agent reports it. An engine 
 | D12 | Hashed simulation uses `libm`-based math, Rapier's `enhanced-determinism`, and iteration in stable ID order. | Standard `sin` and `cos` may differ between platforms, which would break the hash criteria in M1 and M4. |
 | D13 | A patched winit is vendored in `third_party/winit` until upstream supports scenes. | We cannot publish a fork, and the build must not depend on someone else's branch. |
 | D14 | Saves and text input are built in M5, phone gamepads in M4. Until then those host calls return "unsupported". M1 only delivers the suspend event. | The plan's host trait lists them all, but their milestones come later. |
-| D15 | G1 is a report. Its "otherwise move to Bevy" clause does not apply. | User decision. |
+| D15 | G1 is a report. Its "otherwise move to Bevy" clause does not apply. | The user chose to build this engine, and was told G1 would become a report. |
 | D16 | The sample game is a third game, after M7, separate from the M4 and M5 games. | The user asked for it after the engine is built; the other two are exit criteria of their milestones. |
 
 ## Open checks
