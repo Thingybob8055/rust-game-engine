@@ -15,6 +15,7 @@ const USAGE = `Usage: node tests/harness/run.mjs <linux|chrome> [options]
 
   --gallery <path>  test this program (linux) or this built site (chrome) instead of building one
   --out <folder>    where screenshots and logs go (default: target/harness/<linux|chrome>)
+                    only the default folder is emptied first
 
 Exit code: 0 if every check passed, 1 if one failed, 2 if the checks could not run.`;
 
@@ -123,7 +124,8 @@ async function runCheck(check, start, out) {
 async function main() {
   const options = readOptions();
   const out = resolve(options.out ?? join(REPO, "target/harness", options.target));
-  rmSync(out, { recursive: true, force: true });
+  // A folder named by the user can hold other files.
+  if (!options.out) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const start = await prepare(options);
 
