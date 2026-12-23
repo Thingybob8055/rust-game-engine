@@ -390,6 +390,7 @@ If the game needs an engine change, the sample game agent reports it. An engine 
 | D14 | Saves and text input are built in M5, phone gamepads in M4. Until then those host calls return "unsupported". M1 only delivers the suspend event. | The plan's host trait lists them all, but their milestones come later. |
 | D15 | G1 is a report. Its "otherwise move to Bevy" clause does not apply. | The user chose to build this engine, and was told G1 would become a report. |
 | D16 | The sample game is a third game, after M7, separate from the M4 and M5 games. | The user asked for it after the engine is built; the other two are exit criteria of their milestones. |
+| D17 | The project is dual licensed, MIT or Apache-2.0. Every crate sets `license.workspace = true`. | The user asked the lead agent to choose. It matches Bevy and most Rust crates. |
 
 ## Open checks
 
